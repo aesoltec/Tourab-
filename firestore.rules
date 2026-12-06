@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.currentRankIndex is int && data.currentRankIndex >= 0 && data.currentRankIndex <= 6 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000 &&
+             data.completedModuleIds is list && data.completedModuleIds.size() <= 40 &&
+             (data.completedModuleIds.size() == 0 || data.completedModuleIds[0] is string) &&
+             data.passedQuizRanks is list && data.passedQuizRanks.size() <= 10 &&
+             (data.passedQuizRanks.size() == 0 || data.passedQuizRanks[0] is int) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedReading(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.question is string && data.question.size() >= 1 && data.question.size() <= 240 &&
+             data.questionHouse is int && data.questionHouse >= 1 && data.questionHouse <= 12 &&
+             data.castingMethod in ['SAND_TAP', 'QUICK_CAST', 'MANUAL'] &&
+             data.mothersBinary is list && data.mothersBinary.size() == 4 &&
+             data.mothersBinary[0] is string && data.mothersBinary[0].size() == 4 &&
+             data.judgeName is string && data.judgeName.size() >= 1 && data.judgeName.size() <= 64 &&
+             data.sentenceName is string && data.sentenceName.size() >= 1 && data.sentenceName.size() <= 64 &&
+             data.harmonyScore is int && data.harmonyScore >= 0 && data.harmonyScore <= 100 &&
+             data.summaryVerdict is string && data.summaryVerdict.size() >= 1 && data.summaryVerdict.size() <= 3000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'currentRankIndex', 'xp', 'completedModuleIds', 'passedQuizRanks', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'currentRankIndex', 'xp', 'completedModuleIds', 'passedQuizRanks', 'createdAt', 'updatedAt']) &&
+                       isValidUserProgress(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProgress(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currentRankIndex', 'xp', 'completedModuleIds', 'passedQuizRanks', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /readings/{readingId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(readingId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(readingId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'question', 'questionHouse', 'castingMethod', 'mothersBinary', 'judgeName', 'sentenceName', 'harmonyScore', 'summaryVerdict', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'question', 'questionHouse', 'castingMethod', 'mothersBinary', 'judgeName', 'sentenceName', 'harmonyScore', 'summaryVerdict', 'createdAt', 'updatedAt']) &&
+                         isValidSavedReading(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(readingId) &&
+                         isValidSavedReading(incoming()) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['question', 'questionHouse', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(readingId) && request.auth.uid == userId;
+      }
+    }
+  }
+}

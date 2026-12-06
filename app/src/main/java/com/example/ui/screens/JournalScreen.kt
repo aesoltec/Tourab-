@@ -1,0 +1,296 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.remote.SavedReadingDoc
+import com.example.data.remote.UserProgressDoc
+import com.example.domain.AcademicRank
+import com.example.ui.UiState
+import com.example.ui.theme.DefavorableColor
+import com.example.ui.theme.FavorableColor
+import com.example.ui.theme.MixteColor
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+@Composable
+fun JournalScreen(
+  progressState: UiState<UserProgressDoc>,
+  readingsState: UiState<List<SavedReadingDoc>>,
+  onOpenReading: (SavedReadingDoc) -> Unit,
+  onDeleteReading: (String) -> Unit,
+  onOpenCastingStudio: () -> Unit,
+  onSignOut: () -> Unit,
+) {
+  val progress = (progressState as? UiState.Success)?.data
+  val rank = AcademicRank.fromIndex((progress?.currentRankIndex ?: 0L).toInt())
+
+  LazyColumn(
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(horizontal = 16.dp),
+    contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    item {
+      Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Filled.WorkspacePremium,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.size(36.dp),
+            )
+            Column {
+              Text(
+                text = progress?.displayName?.ifBlank { "Apprenti" } ?: "Apprenti",
+                style = MaterialTheme.typography.titleLarge,
+              )
+              Text(
+                text = "${rank.title} • ${rank.badgeLabel}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+              )
+              Text(
+                text = "${progress?.xp ?: 0} XP • ${progress?.passedQuizRanks?.size ?: 0}/7 examens validés",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+          IconButton(
+            onClick = onSignOut,
+            modifier = Modifier.testTag("sign_out_button"),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Filled.Logout,
+              contentDescription = "Se déconnecter",
+            )
+          }
+        }
+      }
+    }
+
+    item {
+      Text(
+        text = "Journal de vos Tirages Géomantiques",
+        style = MaterialTheme.typography.titleLarge,
+      )
+    }
+
+    when (readingsState) {
+      is UiState.Loading -> {
+        item {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(32.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            CircularProgressIndicator()
+          }
+        }
+      }
+
+      is UiState.Error -> {
+        item {
+          Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(
+              text = readingsState.message,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+              modifier = Modifier.padding(16.dp),
+            )
+          }
+        }
+      }
+
+      is UiState.Success -> {
+        if (readingsState.data.isEmpty()) {
+          item {
+            Card(
+              shape = RoundedCornerShape(18.dp),
+              colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+              ),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.Bookmark,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.secondary,
+                  modifier = Modifier.size(40.dp),
+                )
+                Text(
+                  text = "Aucun tirage sauvegardé",
+                  style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                  text = "Réalisez votre premier thème dans l'Atelier du Sable puis enregistrez-le pour suivre son évolution.",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = onOpenCastingStudio) {
+                  Text("Faire un Tirage")
+                }
+              }
+            }
+          }
+        } else {
+          items(readingsState.data, key = { it.id }) { reading ->
+            SavedReadingCard(
+              reading = reading,
+              onOpen = { onOpenReading(reading) },
+              onDelete = { onDeleteReading(reading.id) },
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SavedReadingCard(
+  reading: SavedReadingDoc,
+  onOpen: () -> Unit,
+  onDelete: () -> Unit,
+) {
+  val scoreColor = when {
+    reading.harmonyScore >= 72L -> FavorableColor
+    reading.harmonyScore >= 52L -> MixteColor
+    else -> DefavorableColor
+  }
+  val formattedDate = reading.createdAt?.toDate()?.let { date ->
+    SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.FRENCH).format(date)
+  } ?: "À l'instant"
+
+  Card(
+    shape = RoundedCornerShape(18.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onOpen)
+      .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+      .testTag("saved_reading_${reading.id}"),
+  ) {
+    Column(
+      modifier = Modifier.padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "$formattedDate • Maison M${reading.questionHouse}",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.secondary,
+        )
+        Surface(
+          color = scoreColor.copy(alpha = 0.14f),
+          shape = RoundedCornerShape(10.dp),
+        ) {
+          Text(
+            text = "${reading.harmonyScore}%",
+            style = MaterialTheme.typography.labelLarge,
+            color = scoreColor,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+          )
+        }
+      }
+
+      Text(text = reading.question, style = MaterialTheme.typography.titleMedium)
+      Text(
+        text = "Juge : ${reading.judgeName} • Sentence : ${reading.sentenceName}",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      Text(
+        text = reading.summaryVerdict,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedButton(onClick = onOpen) {
+          Text("Rouvrir le Thème")
+        }
+        IconButton(
+          onClick = onDelete,
+          modifier = Modifier.testTag("delete_reading_${reading.id}"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.DeleteOutline,
+            contentDescription = "Supprimer le tirage",
+          )
+        }
+      }
+    }
+  }
+}

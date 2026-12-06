@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Tracks the learner's progression from Maternelle to Doctorat in West African geomancy.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Learner display name."
+        },
+        "currentRankIndex": {
+          "type": "integer",
+          "description": "Academic rank index from 0 (Maternelle) to 6 (Doctorat)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total experience points earned."
+        },
+        "completedModuleIds": {
+          "type": "array",
+          "description": "List of completed tutorial module IDs."
+        },
+        "passedQuizRanks": {
+          "type": "array",
+          "description": "List of rank indices whose mastery exam has been passed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "currentRankIndex",
+        "xp",
+        "completedModuleIds",
+        "passedQuizRanks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedReading": {
+      "title": "SavedReading",
+      "description": "A geomantic divination theme (16 houses) cast and interpreted for the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "question": {
+          "type": "string",
+          "description": "Question or intention of the consultation."
+        },
+        "questionHouse": {
+          "type": "integer",
+          "description": "Target geomantic house (1..12) for the consultation."
+        },
+        "castingMethod": {
+          "type": "string",
+          "enum": ["SAND_TAP", "QUICK_CAST", "MANUAL"],
+          "description": "Method used to cast the 4 Mother figures."
+        },
+        "mothersBinary": {
+          "type": "array",
+          "description": "4 binary codes (each 4 chars of '1' and '2') representing M1..M4."
+        },
+        "judgeName": {
+          "type": "string",
+          "description": "Traditional name of the Judge figure (M15)."
+        },
+        "sentenceName": {
+          "type": "string",
+          "description": "Traditional name of the Sentence figure (M16)."
+        },
+        "harmonyScore": {
+          "type": "integer",
+          "description": "Algorithmic balance score from 0 to 100."
+        },
+        "summaryVerdict": {
+          "type": "string",
+          "description": "Synthesized West African geomantic interpretation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "question",
+        "questionHouse",
+        "castingMethod",
+        "mothersBinary",
+        "judgeName",
+        "sentenceName",
+        "harmonyScore",
+        "summaryVerdict",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Per-user academy progression and mastery state."
+    },
+    "/users/{userId}/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/SavedReading" },
+      "description": "User's saved geomantic readings and interpretations."
+    }
+  }
+}

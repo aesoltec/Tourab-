@@ -1,0 +1,6 @@
+{
+  "name": "Géomancie",
+  "description": "Académie interactive de géomancie ouest-africaine : base des 16 figures, calcul du thème des 16 maisons, interprétation algorithmique ancestrale et parcours progressif de débutant à maître.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
