@@ -3,8 +3,10 @@ package com.example
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +53,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.local.GeomancyCatalogRepository
+import com.example.data.local.GeomancyPdfExporter
+import com.example.data.local.GeomancyRoomDatabase
+import com.example.data.local.SavedThemeEntity
+import com.example.data.local.SavedThemeRepository
 import com.example.data.remote.UserGeomancyRepository
 import com.example.data.remote.authStateFlow
 import com.example.data.remote.signOutUser
@@ -57,8 +64,8 @@ import com.example.ui.GeomancyViewModel
 import com.example.ui.screens.AcademyScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CastingStudioScreen
-import com.example.ui.screens.EncyclopediaScreen
 import com.example.ui.screens.JournalScreen
+import com.example.ui.screens.LibraryScreen
 import com.example.ui.theme.GeomancieTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -84,7 +91,7 @@ private enum class GeomancyTab(
 ) {
   ACADEMY("Académie", Icons.Filled.School, Icons.Outlined.School, "nav_academy"),
   STUDIO("Tirage", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_studio"),
-  FIGURES("16 Figures", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_figures"),
+  FIGURES("Bibliothèque", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_figures"),
   JOURNAL("Journal", Icons.Filled.Book, Icons.Outlined.Book, "nav_journal"),
 }
 
@@ -120,10 +127,13 @@ private fun AuthenticatedGeomancyShell(
         }
         val databaseId = app.getString(R.string.firestore_database_id)
         val firestore = FirebaseFirestore.getInstance(databaseId)
-        val catalogRepo = GeomancyCatalogRepository(app.applicationContext)
+        val roomDb = GeomancyRoomDatabase.getInstance(app.applicationContext)
+        val catalogRepo = GeomancyCatalogRepository(app.applicationContext, roomDb.geomancyDao())
+        val savedThemeRepo = SavedThemeRepository(roomDb.savedThemeDao())
         val userRepo = UserGeomancyRepository(firestore)
         GeomancyViewModel(
           catalogRepository = catalogRepo,
+          savedThemeRepository = savedThemeRepo,
           userRepository = userRepo,
           currentUserId = currentUserId,
           initialDisplayName = displayName,
@@ -136,18 +146,41 @@ private fun AuthenticatedGeomancyShell(
   val houses by viewModel.houses.collectAsStateWithLifecycle()
   val progressState by viewModel.userProgress.collectAsStateWithLifecycle()
   val readingsState by viewModel.savedReadings.collectAsStateWithLifecycle()
+  val localSavedThemes by viewModel.localSavedThemes.collectAsStateWithLifecycle()
   val activeChart by viewModel.activeChart.collectAsStateWithLifecycle()
   val activeInterpretation by viewModel.activeInterpretation.collectAsStateWithLifecycle()
   val activeTaskin by viewModel.activeTaskin.collectAsStateWithLifecycle()
+  val activeThemeName by viewModel.activeThemeName.collectAsStateWithLifecycle()
   val rawJsonSchema by viewModel.rawJsonSchema.collectAsStateWithLifecycle()
   val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
   val isSavingReading by viewModel.isSavingReading.collectAsStateWithLifecycle()
+  val isExportingPdf by viewModel.isExportingPdf.collectAsStateWithLifecycle()
 
   var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+  var pendingLocalPdfEntity by remember { mutableStateOf<SavedThemeEntity?>(null) }
   val snackbarHostState = remember { SnackbarHostState() }
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val credentialManager = remember(context) { CredentialManager.create(context) }
+  val figuresByBinary = remember(figures) { figures.associateBy { it.binaryCode } }
+
+  val activePdfLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/pdf"),
+  ) { uri ->
+    if (uri != null) {
+      viewModel.exportActiveThemePdf(context, uri, activeThemeName)
+    }
+  }
+
+  val savedLocalPdfLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/pdf"),
+  ) { uri ->
+    val entity = pendingLocalPdfEntity
+    pendingLocalPdfEntity = null
+    if (uri != null && entity != null) {
+      viewModel.exportLocalThemePdf(context, uri, entity)
+    }
+  }
 
   LaunchedEffect(statusMessage) {
     val msg = statusMessage ?: return@LaunchedEffect
@@ -228,7 +261,9 @@ private fun AuthenticatedGeomancyShell(
             activeChart = activeChart,
             activeInterpretation = activeInterpretation,
             activeTaskin = activeTaskin,
+            activeThemeName = activeThemeName,
             isSaving = isSavingReading,
+            isExportingPdf = isExportingPdf,
             onSelectTaskin = viewModel::selectTaskin,
             onCastQuick = viewModel::castQuickTheme,
             onCastSandTap = viewModel::castFromTapMatrix,
@@ -236,9 +271,11 @@ private fun AuthenticatedGeomancyShell(
             onCastTahlif = viewModel::castTahlifFromAwtad,
             onCastInqilab = viewModel::castInqilabChart,
             onSaveReading = viewModel::saveActiveReading,
+            onSaveLocalTheme = viewModel::saveActiveThemeLocally,
+            onExportPdf = { suggestedName -> activePdfLauncher.launch(suggestedName) },
           )
 
-          GeomancyTab.FIGURES -> EncyclopediaScreen(
+          GeomancyTab.FIGURES -> LibraryScreen(
             figures = figures,
             houses = houses,
             rawJsonSchema = rawJsonSchema,
@@ -247,11 +284,23 @@ private fun AuthenticatedGeomancyShell(
           GeomancyTab.JOURNAL -> JournalScreen(
             progressState = progressState,
             readingsState = readingsState,
+            localThemes = localSavedThemes,
+            figuresByBinary = figuresByBinary,
             onOpenReading = { doc ->
               viewModel.reopenSavedReading(doc)
               selectedTabIndex = GeomancyTab.STUDIO.ordinal
             },
             onDeleteReading = viewModel::deleteSavedReading,
+            onOpenLocalTheme = { entity ->
+              viewModel.reopenLocalTheme(entity)
+              selectedTabIndex = GeomancyTab.STUDIO.ordinal
+            },
+            onRenameLocalTheme = viewModel::renameLocalTheme,
+            onDeleteLocalTheme = viewModel::deleteLocalTheme,
+            onExportLocalThemePdf = { entity ->
+              pendingLocalPdfEntity = entity
+              savedLocalPdfLauncher.launch(GeomancyPdfExporter.suggestedPdfFileName(entity.title))
+            },
             onOpenCastingStudio = { selectedTabIndex = GeomancyTab.STUDIO.ordinal },
             onSignOut = {
               signOutUser(credentialManager = credentialManager, scope = scope)

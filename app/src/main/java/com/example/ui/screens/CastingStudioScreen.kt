@@ -24,7 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -73,11 +75,17 @@ import com.example.domain.GeomancyChart
 import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyHouse
 import com.example.domain.GeomancyInterpretation
+import com.example.domain.GeomanticFigure
 import com.example.domain.TaskinType
+import com.example.domain.ThemeCalculator
 import com.example.ui.components.ElementPill
 import com.example.ui.components.GeomancyFigureGlyph
 import com.example.ui.components.NaturePill
+import com.example.ui.components.StandardNaturePill
+import com.example.ui.components.TakhtBoard8422
+import com.example.ui.components.formatDotComposition
 import com.example.ui.components.natureColor
+import kotlin.random.Random
 
 @Composable
 fun CastingStudioScreen(
@@ -86,7 +94,9 @@ fun CastingStudioScreen(
   activeChart: GeomancyChart?,
   activeInterpretation: GeomancyInterpretation?,
   activeTaskin: TaskinType,
+  activeThemeName: String,
   isSaving: Boolean,
+  isExportingPdf: Boolean,
   onSelectTaskin: (TaskinType) -> Unit,
   onCastQuick: (String, Int) -> Unit,
   onCastSandTap: (List<List<Int>>, String, Int) -> Unit,
@@ -94,11 +104,14 @@ fun CastingStudioScreen(
   onCastTahlif: () -> Unit,
   onCastInqilab: () -> Unit,
   onSaveReading: () -> Unit,
+  onSaveLocalTheme: (String) -> Unit,
+  onExportPdf: (String) -> Unit,
 ) {
   var question by rememberSaveable { mutableStateOf("") }
   var selectedHouse by rememberSaveable { mutableIntStateOf(2) }
   var selectedModeTab by rememberSaveable { mutableIntStateOf(0) }
   var inspectedHouse by remember { mutableStateOf<Int?>(null) }
+  var showSaveLocalDialog by remember { mutableStateOf(false) }
 
   val primaryHouses = remember(houses) { houses.filter { it.number in 1..12 } }
 
@@ -190,7 +203,7 @@ fun CastingStudioScreen(
             }
           }
           Text(
-            text = "Référentiel ancestral (Taskin) :",
+            text = "Méthode de lecture (Taskin) :",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -220,32 +233,35 @@ fun CastingStudioScreen(
             Tab(
               selected = selectedModeTab == 0,
               onClick = { selectedModeTab = 0 },
-              text = { Text("Sable") },
-              icon = { Icon(Icons.Filled.TouchApp, contentDescription = null) },
+              text = { Text("4 Boutons") },
+              icon = { Icon(Icons.Filled.Casino, contentDescription = null) },
             )
             Tab(
               selected = selectedModeTab == 1,
               onClick = { selectedModeTab = 1 },
-              text = { Text("Rapide") },
-              icon = { Icon(Icons.Filled.Casino, contentDescription = null) },
+              text = { Text("Sable") },
+              icon = { Icon(Icons.Filled.TouchApp, contentDescription = null) },
             )
             Tab(
               selected = selectedModeTab == 2,
               onClick = { selectedModeTab = 2 },
-              text = { Text("4 Mères") },
+              text = { Text("Manuel") },
               icon = { Icon(Icons.Filled.Tune, contentDescription = null) },
             )
           }
 
           Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             when (selectedModeTab) {
-              0 -> SandTapPane(
+              0 -> FourButtonsMotherPane(
+                figures = figures,
+                onThemeCalculated = { mothers ->
+                  onCastManual(mothers, question, selectedHouse)
+                },
+                onCastAllQuick = { onCastQuick(question, selectedHouse) },
+              )
+              1 -> SandTapPane(
                 enabled = figures.size == 16,
                 onCast = { tapMatrix -> onCastSandTap(tapMatrix, question, selectedHouse) },
-              )
-              1 -> QuickCastPane(
-                enabled = figures.size == 16,
-                onCast = { onCastQuick(question, selectedHouse) },
               )
               else -> ManualMothersPane(
                 figures = figures,
@@ -273,12 +289,36 @@ fun CastingStudioScreen(
         AlgorithmicInterpretationCard(
           interpretation = activeInterpretation,
           activeTaskin = activeTaskin,
+          activeThemeName = activeThemeName,
           isSaving = isSaving,
+          isExportingPdf = isExportingPdf,
           onSelectTaskin = onSelectTaskin,
           onSaveReading = onSaveReading,
+          onRequestSaveLocalTheme = { showSaveLocalDialog = true },
+          onExportPdf = {
+            val suggested = activeThemeName.ifBlank {
+              activeInterpretation.question.ifBlank { "theme_m${activeInterpretation.questionHouse}" }
+            }
+            onExportPdf(com.example.data.local.GeomancyPdfExporter.suggestedPdfFileName(suggested))
+          },
         )
       }
     }
+  }
+
+  if (showSaveLocalDialog && activeInterpretation != null) {
+    SaveLocalThemeDialog(
+      defaultTitle = activeThemeName.ifBlank {
+        activeInterpretation.question.trim().ifBlank {
+          "Thème M${activeInterpretation.questionHouse} • ${activeChart?.judge?.traditionalName ?: ""}"
+        }
+      },
+      onDismiss = { showSaveLocalDialog = false },
+      onConfirm = { chosenName ->
+        onSaveLocalTheme(chosenName)
+        showSaveLocalDialog = false
+      },
+    )
   }
 
   val houseToInspect = inspectedHouse
@@ -506,31 +546,155 @@ private fun SandTapPane(
 }
 
 @Composable
-private fun QuickCastPane(
-  enabled: Boolean,
-  onCast: () -> Unit,
+private fun FourButtonsMotherPane(
+  figures: List<GeomancyFigure>,
+  onThemeCalculated: (List<GeomancyFigure>) -> Unit,
+  onCastAllQuick: () -> Unit,
 ) {
+  val haptic = LocalHapticFeedback.current
+  val themeCalculator = remember { ThemeCalculator() }
+  val generatedMothers = remember { mutableStateListOf<GeomanticFigure?>(null, null, null, null) }
+  val byBinary = remember(figures) { figures.associateBy { it.binaryCode } }
+
+  fun drawOneMother(index: Int) {
+    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    val rows = List(4) { if (Random.nextBoolean()) 1 else 2 }
+    generatedMothers[index] = GeomanticFigure.fromRows(rows)
+    val readyMothers = generatedMothers.filterNotNull()
+    if (readyMothers.size == 4 && byBinary.size == 16) {
+      // Calcul immédiat des 12 maisons dérivées via ThemeCalculator puis affichage 8/4/2/2
+      val completeTheme = themeCalculator.calculateTheme(readyMothers)
+      val catalogMothers = completeTheme.mothers.map { byBinary.getValue(it.binaryCode) }
+      onThemeCalculated(catalogMothers)
+    }
+  }
+
+  val readyCount = generatedMothers.count { it != null }
+
   Column(
     verticalArrangement = Arrangement.spacedBy(12.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
     modifier = Modifier.fillMaxWidth(),
   ) {
     Text(
-      text = "Concentrez-vous sur votre question, puis lancez le tirage rituel des 4 Mères pour générer instantanément les 16 maisons et leur verdict.",
+      text = "Appuyez sur les 4 boutons ci-dessous pour tirer les 4 Mères (M1 à M4). Dès que les 4 Mères sont prêtes, les 12 maisons dérivées s'affichent automatiquement en 8 / 4 / 2 / 2.",
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Button(
-      onClick = onCast,
-      enabled = enabled,
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(50.dp)
-        .testTag("quick_cast_button"),
+
+    listOf(0 to 1, 2 to 3).forEach { (leftIdx, rightIdx) ->
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        listOf(leftIdx, rightIdx).forEach { idx ->
+          val fig = generatedMothers[idx]
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (fig != null) {
+              MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            } else {
+              MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            },
+            modifier = Modifier
+              .weight(1f)
+              .border(
+                width = 1.dp,
+                color = if (fig != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(14.dp),
+              ),
+          ) {
+            Column(
+              modifier = Modifier.padding(10.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text(
+                text = "Mère ${idx + 1} (M${idx + 1})",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+              )
+              if (fig != null) {
+                GeomancyFigureGlyph(rows = fig.rows, width = 28.dp, height = 42.dp)
+                Text(
+                  text = fig.traditionalName,
+                  style = MaterialTheme.typography.titleSmall,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text = "Points : ${formatDotComposition(fig.rows)}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                  ElementPill(fig.element)
+                  StandardNaturePill(fig.nature)
+                }
+              } else {
+                Box(
+                  modifier = Modifier.height(66.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = "En attente",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+              Button(
+                onClick = { drawOneMother(idx) },
+                enabled = figures.size == 16,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("generate_mother_${idx + 1}"),
+              ) {
+                Text(
+                  text = if (fig == null) "Générer M${idx + 1}" else "Retirer M${idx + 1}",
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(Icons.Filled.Casino, contentDescription = null)
-      Spacer(modifier = Modifier.size(8.dp))
-      Text("Lancer les 4 Mères & Interpréter")
+      Text(
+        text = if (readyCount == 4) {
+          "4 / 4 Mères prêtes • 12 maisons calculées ✓"
+        } else {
+          "Mères générées : $readyCount / 4"
+        },
+        style = MaterialTheme.typography.labelMedium,
+        color = if (readyCount == 4) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      OutlinedButton(
+        onClick = {
+          haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+          (0..3).forEach { idx ->
+            val rows = List(4) { if (Random.nextBoolean()) 1 else 2 }
+            generatedMothers[idx] = GeomanticFigure.fromRows(rows)
+          }
+          val readyMothers = generatedMothers.filterNotNull()
+          if (readyMothers.size == 4 && byBinary.size == 16) {
+            val completeTheme = themeCalculator.calculateTheme(readyMothers)
+            onThemeCalculated(completeTheme.mothers.map { byBinary.getValue(it.binaryCode) })
+          } else {
+            onCastAllQuick()
+          }
+        },
+        enabled = figures.size == 16,
+        modifier = Modifier.testTag("quick_cast_button"),
+      ) {
+        Text("Tout tirer")
+      }
     }
   }
 }
@@ -619,6 +783,7 @@ private fun Chart16HousesCard(
 ) {
   var showDerivations by remember { mutableStateOf(false) }
   var showBatin by remember { mutableStateOf(false) }
+  var rightToLeft by rememberSaveable { mutableStateOf(true) }
   val activeMap = if (showBatin && batinHouses.size == 16) batinHouses else chart.housesFigures
 
   Card(
@@ -629,25 +794,37 @@ private fun Chart16HousesCard(
       .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(20.dp)),
   ) {
     Column(
-      modifier = Modifier.padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Text(
-        text = if (showBatin) "Batin al-Takht (Thème Caché • Mi ⊕ Résident)" else "Écu Géomantique des 16 Maisons",
+        text = if (showBatin) "Face Cachée du Thème (8 / 4 / 2 / 2)" else "Tableau Complet 8 / 4 / 2 / 2",
         style = MaterialTheme.typography.headlineSmall,
       )
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-          selected = !showBatin,
-          onClick = { showBatin = false },
-          label = { Text("Écu Extérieur (Zahir)") },
-        )
-        FilterChip(
-          selected = showBatin,
-          onClick = { showBatin = true },
-          label = { Text("Thème Caché (Batin)") },
-          modifier = Modifier.testTag("toggle_batin_chip"),
-        )
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+          FilterChip(
+            selected = !showBatin,
+            onClick = { showBatin = false },
+            label = { Text("Thème Visible") },
+          )
+        }
+        item {
+          FilterChip(
+            selected = showBatin,
+            onClick = { showBatin = true },
+            label = { Text("Face Cachée (Batin)") },
+            modifier = Modifier.testTag("toggle_batin_chip"),
+          )
+        }
+        item {
+          FilterChip(
+            selected = rightToLeft,
+            onClick = { rightToLeft = !rightToLeft },
+            label = { Text(if (rightToLeft) "Sens : Droite → Gauche" else "Sens : Gauche → Droite") },
+            modifier = Modifier.testTag("toggle_chart_direction_chip"),
+          )
+        }
       }
       Text(
         text = "Touchez une maison pour lire le rôle exact de la figure qui l'occupe.",
@@ -655,11 +832,20 @@ private fun Chart16HousesCard(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
 
-      HouseTierRow("Mères (M1–M4)", listOf(1, 2, 3, 4), activeMap, targetHouse, onInspectHouse)
-      HouseTierRow("Filles (M5–M8)", listOf(5, 6, 7, 8), activeMap, targetHouse, onInspectHouse)
-      HouseTierRow("Nièces (M9–M12)", listOf(9, 10, 11, 12), activeMap, targetHouse, onInspectHouse)
-      HouseTierRow("Témoins (M13–M14)", listOf(13, 14), activeMap, targetHouse, onInspectHouse)
-      HouseTierRow("Juge (M15) & Sentence (M16)", listOf(15, 16), activeMap, targetHouse, onInspectHouse)
+      TakhtBoard8422(
+        figuresByPosition = activeMap,
+        rightToLeft = rightToLeft,
+        targetPosition = targetHouse,
+        positionPrefix = "M",
+        tagPrefix = "chart_house",
+        tierLabels = listOf(
+          if (rightToLeft) "8 • Filles (M8..M5) | Mères (M4..M1)" else "8 • Mères (M1..M4) | Filles (M5..M8)",
+          if (rightToLeft) "4 • Nièces (M12 ← M9)" else "4 • Nièces (M9 → M12)",
+          if (rightToLeft) "2 • Témoins (Gauche M14 • Droit M13)" else "2 • Témoins (M13 • M14)",
+          "2 • Juge (M15) & Sentence (M16)",
+        ),
+        onSelectPosition = { houseNum, _ -> onInspectHouse(houseNum) },
+      )
 
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -671,7 +857,7 @@ private fun Chart16HousesCard(
             .weight(1f)
             .testTag("tahlif_awtad_button"),
         ) {
-          Text("Tahlif Awtad", maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text("4 Piliers (Tahlif)", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         OutlinedButton(
           onClick = onCastInqilab,
@@ -679,7 +865,7 @@ private fun Chart16HousesCard(
             .weight(1f)
             .testTag("inqilab_chart_button"),
         ) {
-          Text("Inqilab (M1⊕M5..)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text("Thème Inversé (Inqilab)", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
       }
 
@@ -688,7 +874,7 @@ private fun Chart16HousesCard(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Text(
-          if (showDerivations) "Masquer les formules de calcul (M5–M16)" else "Voir les formules pas à pas (Transposition & Copulations)",
+          if (showDerivations) "Masquer les étapes de calcul (M5–M16)" else "Comment les 12 autres maisons sont calculées",
         )
       }
 
@@ -704,94 +890,31 @@ private fun Chart16HousesCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Text(
-              text = "Transposition horizontale (Mères → Filles)",
+              text = "Des 4 Mères vers les 4 Filles (lecture en travers)",
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.primary,
             )
             Text(
-              text = "• M5 (${h.getValue(5).traditionalName}) = Têtes Feu de M1..M4 (${h.getValue(5).binaryCode})\n" +
-                "• M6 (${h.getValue(6).traditionalName}) = Poitrines Air de M1..M4 (${h.getValue(6).binaryCode})\n" +
-                "• M7 (${h.getValue(7).traditionalName}) = Ventres Eau de M1..M4 (${h.getValue(7).binaryCode})\n" +
-                "• M8 (${h.getValue(8).traditionalName}) = Pieds Terre de M1..M4 (${h.getValue(8).binaryCode})",
+              text = "• M5 (${h.getValue(5).traditionalName}) = Têtes (Feu) de M1 à M4 (${h.getValue(5).binaryCode})\n" +
+                "• M6 (${h.getValue(6).traditionalName}) = Poitrines (Air) de M1 à M4 (${h.getValue(6).binaryCode})\n" +
+                "• M7 (${h.getValue(7).traditionalName}) = Ventres (Eau) de M1 à M4 (${h.getValue(7).binaryCode})\n" +
+                "• M8 (${h.getValue(8).traditionalName}) = Pieds (Terre) de M1 à M4 (${h.getValue(8).binaryCode})",
               style = MaterialTheme.typography.bodySmall,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "Copulations par parité (⊕)",
+              text = "Additions deux à deux (1+1=2, 2+2=2, 1+2=1)",
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.secondary,
             )
             Text(
-              text = "• M9 (${h.getValue(9).traditionalName}) = M1 ⊕ M2  |  M10 (${h.getValue(10).traditionalName}) = M3 ⊕ M4\n" +
-                "• M11 (${h.getValue(11).traditionalName}) = M5 ⊕ M6  |  M12 (${h.getValue(12).traditionalName}) = M7 ⊕ M8\n" +
-                "• Témoin Droit M13 (${h.getValue(13).traditionalName}) = M9 ⊕ M10\n" +
-                "• Témoin Gauche M14 (${h.getValue(14).traditionalName}) = M11 ⊕ M12\n" +
-                "• Juge M15 (${h.getValue(15).traditionalName}) = M13 ⊕ M14\n" +
-                "• Sentence M16 (${h.getValue(16).traditionalName}) = M15 ⊕ M1",
+              text = "• M9 (${h.getValue(9).traditionalName}) = M1 + M2  |  M10 (${h.getValue(10).traditionalName}) = M3 + M4\n" +
+                "• M11 (${h.getValue(11).traditionalName}) = M5 + M6  |  M12 (${h.getValue(12).traditionalName}) = M7 + M8\n" +
+                "• Témoin Droit M13 (${h.getValue(13).traditionalName}) = M9 + M10\n" +
+                "• Témoin Gauche M14 (${h.getValue(14).traditionalName}) = M11 + M12\n" +
+                "• Juge M15 (${h.getValue(15).traditionalName}) = M13 + M14\n" +
+                "• Mot final M16 (${h.getValue(16).traditionalName}) = M15 + M1",
               style = MaterialTheme.typography.bodySmall,
-            )
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun HouseTierRow(
-  tierLabel: String,
-  houseNumbers: List<Int>,
-  housesMap: Map<Int, GeomancyFigure>,
-  targetHouse: Int,
-  onInspectHouse: (Int) -> Unit,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(
-      text = tierLabel,
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.secondary,
-    )
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      houseNumbers.forEach { num ->
-        val fig = housesMap.getValue(num)
-        val isHighlighted = num == targetHouse || num == 15 || num == 16
-        Surface(
-          modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onInspectHouse(num) }
-            .border(
-              width = if (isHighlighted) 1.5.dp else 1.dp,
-              color = if (num == targetHouse) MaterialTheme.colorScheme.primary else if (isHighlighted) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-              shape = RoundedCornerShape(12.dp),
-            )
-            .testTag("chart_house_$num"),
-          color = if (num == targetHouse) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-          } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-          },
-        ) {
-          Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
-            Text(
-              text = if (num == targetHouse) "M$num ★" else "M$num",
-              style = MaterialTheme.typography.labelSmall,
-              color = if (num == targetHouse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            GeomancyFigureGlyph(rows = fig.rows, width = 26.dp, height = 38.dp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text = fig.traditionalName,
-              style = MaterialTheme.typography.labelSmall,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
             )
           }
         }
@@ -804,9 +927,13 @@ private fun HouseTierRow(
 private fun AlgorithmicInterpretationCard(
   interpretation: GeomancyInterpretation,
   activeTaskin: TaskinType,
+  activeThemeName: String,
   isSaving: Boolean,
+  isExportingPdf: Boolean,
   onSelectTaskin: (TaskinType) -> Unit,
   onSaveReading: () -> Unit,
+  onRequestSaveLocalTheme: () -> Unit,
+  onExportPdf: () -> Unit,
 ) {
   val toneColor = natureColor(interpretation.verdictTone)
 
@@ -871,11 +998,11 @@ private fun AlgorithmicInterpretationCard(
         }
       }
 
-      InterpretationSection("1. Le Demandeur (M1)", interpretation.consultantAnalysis)
-      InterpretationSection("2. Maison Ciblée (M${interpretation.questionHouse})", interpretation.questionHouseAnalysis)
-      InterpretationSection("3. Lien Secret (M1 ⊕ M${interpretation.questionHouse})", interpretation.unionM1MqNote)
-      InterpretationSection("4. Regards (Aspects) & Amitié Élémentaire", interpretation.aspectAndAffinityNote)
-      InterpretationSection("5. Anatomie du Juge (Tête Feu & Pied Terre)", interpretation.headFootDiagnosis)
+      InterpretationSection("1. Vous-même (Maison 1)", interpretation.consultantAnalysis)
+      InterpretationSection("2. Votre question (Maison ${interpretation.questionHouse})", interpretation.questionHouseAnalysis)
+      InterpretationSection("3. Lien entre vous et votre question", interpretation.unionM1MqNote)
+      InterpretationSection("4. Entente des maisons & des éléments", interpretation.aspectAndAffinityNote)
+      InterpretationSection("5. Tête et Pieds du Juge (Maison 15)", interpretation.headFootDiagnosis)
 
       Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -887,7 +1014,7 @@ private fun AlgorithmicInterpretationCard(
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Text(
-            text = "6. La Voie du Point (Tariq al-Nuqta)",
+            text = "6. D'où vient la réponse (Voie du Point)",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
           )
@@ -914,13 +1041,21 @@ private fun AlgorithmicInterpretationCard(
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Text(
-            text = "7. Le Mizan (Balance & Parité)",
+            text = "7. Équilibre du tirage (Mizan)",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
           )
           Text(
-            text = "Total des 4 Mères : ${mizan.totalMothersPoints} pts • Juge M15 : ${mizan.judgePoints} pts (${if (mizan.isParityValid) "Pair vérifié ✓" else "Anomalie"})",
+            text = "Total des 4 Mères : ${mizan.totalMothersPoints} pts • Juge M15 : ${mizan.judgePoints} pts (${if (mizan.isParityValid) "Total pair vérifié ✓" else "Anomalie"})",
             style = MaterialTheme.typography.labelLarge,
+          )
+          Text(
+            text = "Équilibre des quarts (Thème au repos / Quartets) :\n" +
+              "• M1–M4 : ${mizan.quartet1Points} pts (Repos : 24 pts)\n" +
+              "• M5–M8 : ${mizan.quartet2Points} pts (Repos : 24 pts)\n" +
+              "• M9–M12 : ${mizan.quartet3Points} pts (Repos : 24 pts)\n" +
+              "• M13–M16 : ${mizan.quartet4Points} pts (Repos : 24 pts)",
+            style = MaterialTheme.typography.bodyMedium,
           )
           Text(
             text = mizan.rhythmSummary,
@@ -929,22 +1064,22 @@ private fun AlgorithmicInterpretationCard(
         }
       }
 
-      InterpretationSection("8. Positionnements selon le Taskin", interpretation.taskinDisplacementNote)
-      InterpretationSection("9. Sidq al-Raml (Véracité du Thème)", interpretation.sidqReport.summary)
+      InterpretationSection("8. Place des figures selon la méthode choisie", interpretation.taskinDisplacementNote)
+      InterpretationSection("9. Vérification de sincérité du tirage", interpretation.sidqReport.summary)
       InterpretationSection(
-        "10. Nazar, Nutq, Ittisal & Infisal sur M${interpretation.questionHouse}",
-        "• Nazar (Regard / Feu) : ${interpretation.nazarNutqReport.nazar.traditionalName}\n" +
-          "• Nutq (Parole / Air) : ${interpretation.nazarNutqReport.nutq.traditionalName}\n" +
-          "• Ittisal (Union / Eau) : ${interpretation.nazarNutqReport.ittisal.traditionalName}\n" +
-          "• Infisal (Issue / Terre) : ${interpretation.nazarNutqReport.infisal.traditionalName}",
+        "10. Les 4 regards sur la Maison ${interpretation.questionHouse}",
+        "• Ce que l'on voit (Feu / Nazar) : ${interpretation.nazarNutqReport.nazar.traditionalName}\n" +
+          "• Ce que l'on dit (Air / Nutq) : ${interpretation.nazarNutqReport.nutq.traditionalName}\n" +
+          "• Ce qui unit (Eau / Ittisal) : ${interpretation.nazarNutqReport.ittisal.traditionalName}\n" +
+          "• Ce qui conclut ou sépare (Terre / Infisal) : ${interpretation.nazarNutqReport.infisal.traditionalName}",
       )
-      InterpretationSection("11. Les 4 Essences Pures & Batin al-Takht", "${interpretation.fourEssencesReport.summary}\n• ${interpretation.batinSummary}")
-      InterpretationSection("12. Datation (Al-Mudda & Awtad)", interpretation.muddaEstimation)
-      InterpretationSection("13. Témoins, Juge (M15) & Sentence (M16)", interpretation.witnessesAndJudgeSynthesis)
+      InterpretationSection("11. Forces pures & Face Cachée du thème", "${interpretation.fourEssencesReport.summary}\n• ${interpretation.batinSummary}")
+      InterpretationSection("12. Estimation du temps et du rythme", interpretation.muddaEstimation)
+      InterpretationSection("13. Témoins, Juge (M15) et Mot final (M16)", interpretation.witnessesAndJudgeSynthesis)
 
       HorizontalDivider()
 
-      Text(text = "14. Passations & Mouvements", style = MaterialTheme.typography.titleMedium)
+      Text(text = "14. Répétitions entre maisons (Passations)", style = MaterialTheme.typography.titleMedium)
       interpretation.passationsInsights.forEach { line ->
         Text(
           text = "• $line",
@@ -953,8 +1088,8 @@ private fun AlgorithmicInterpretationCard(
         )
       }
 
-      InterpretationSection("15. Dynamique Élémentaire", interpretation.elementalBalanceNote)
-      InterpretationSection("16. Conseil Ancestral", interpretation.traditionalAdvice)
+      InterpretationSection("15. Élément dominant du tirage", interpretation.elementalBalanceNote)
+      InterpretationSection("16. Conseil pratique", interpretation.traditionalAdvice)
 
       Surface(
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
@@ -968,7 +1103,44 @@ private fun AlgorithmicInterpretationCard(
         )
       }
 
-      Button(
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Button(
+          onClick = onRequestSaveLocalTheme,
+          modifier = Modifier
+            .weight(1f)
+            .height(48.dp)
+            .testTag("save_local_theme_button"),
+        ) {
+          Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.size(6.dp))
+          Text(
+            text = if (activeThemeName.isBlank()) "Sauvegarder & Nommer" else "Enregistrer copie",
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        OutlinedButton(
+          onClick = onExportPdf,
+          enabled = !isExportingPdf,
+          modifier = Modifier
+            .weight(1f)
+            .height(48.dp)
+            .testTag("export_pdf_button"),
+        ) {
+          if (isExportingPdf) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+          } else {
+            Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.size(6.dp))
+            Text("Exporter PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
+        }
+      }
+
+      OutlinedButton(
         onClick = onSaveReading,
         enabled = !isSaving,
         modifier = Modifier
@@ -979,17 +1151,67 @@ private fun AlgorithmicInterpretationCard(
         if (isSaving) {
           CircularProgressIndicator(
             modifier = Modifier.size(20.dp),
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = MaterialTheme.colorScheme.primary,
             strokeWidth = 2.dp,
           )
         } else {
           Icon(Icons.Filled.BookmarkAdd, contentDescription = null)
           Spacer(modifier = Modifier.size(8.dp))
-          Text("Enregistrer ce Tirage dans le Journal")
+          Text("Synchroniser dans le Journal Cloud")
         }
       }
     }
   }
+}
+
+@Composable
+private fun SaveLocalThemeDialog(
+  defaultTitle: String,
+  onDismiss: () -> Unit,
+  onConfirm: (String) -> Unit,
+) {
+  var themeTitle by rememberSaveable(defaultTitle) { mutableStateOf(defaultTitle.take(80)) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Nommer & Sauvegarder le Thème") },
+    text = {
+      Column(
+        modifier = Modifier.testTag("save_local_theme_dialog"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          text = "Donnez un nom clair à ce thème pour le retrouver facilement dans vos archives locales (Room).",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+          value = themeTitle,
+          onValueChange = { if (it.length <= 80) themeTitle = it },
+          label = { Text("Nom du thème") },
+          placeholder = { Text("Ex : Projet boutique Décembre") },
+          singleLine = true,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("local_theme_name_input"),
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onConfirm(themeTitle) },
+        enabled = themeTitle.isNotBlank(),
+        modifier = Modifier.testTag("confirm_save_local_theme_button"),
+      ) {
+        Text("Sauvegarder")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text("Annuler")
+      }
+    },
+  )
 }
 
 @Composable

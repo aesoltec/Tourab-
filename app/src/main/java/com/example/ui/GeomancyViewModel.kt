@@ -1,9 +1,14 @@
 package com.example.ui
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.GeomancyCatalogRepository
+import com.example.data.local.GeomancyPdfExporter
+import com.example.data.local.SavedThemeEntity
+import com.example.data.local.SavedThemeRepository
 import com.example.data.remote.SavedReadingDoc
 import com.example.data.remote.UserGeomancyRepository
 import com.example.data.remote.UserProgressDoc
@@ -35,6 +40,7 @@ sealed interface UiState<out T> {
 
 class GeomancyViewModel(
   private val catalogRepository: GeomancyCatalogRepository,
+  private val savedThemeRepository: SavedThemeRepository,
   private val userRepository: UserGeomancyRepository,
   private val currentUserId: String,
   private val initialDisplayName: String,
@@ -88,6 +94,13 @@ class GeomancyViewModel(
       initialValue = UiState.Loading,
     )
 
+  val localSavedThemes: StateFlow<List<SavedThemeEntity>> = savedThemeRepository.allThemes
+    .stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+      initialValue = emptyList(),
+    )
+
   private val _activeChart = MutableStateFlow<GeomancyChart?>(null)
   val activeChart: StateFlow<GeomancyChart?> = _activeChart.asStateFlow()
 
@@ -100,6 +113,9 @@ class GeomancyViewModel(
   private val _activeTaskin = MutableStateFlow(TaskinType.WEST_AFRICAN_BAMANANKAN)
   val activeTaskin: StateFlow<TaskinType> = _activeTaskin.asStateFlow()
 
+  private val _activeThemeName = MutableStateFlow("")
+  val activeThemeName: StateFlow<String> = _activeThemeName.asStateFlow()
+
   private val _rawJsonSchema = MutableStateFlow("")
   val rawJsonSchema: StateFlow<String> = _rawJsonSchema.asStateFlow()
 
@@ -108,6 +124,9 @@ class GeomancyViewModel(
 
   private val _isSavingReading = MutableStateFlow(false)
   val isSavingReading: StateFlow<Boolean> = _isSavingReading.asStateFlow()
+
+  private val _isExportingPdf = MutableStateFlow(false)
+  val isExportingPdf: StateFlow<Boolean> = _isExportingPdf.asStateFlow()
 
   init {
     viewModelScope.launch {
@@ -189,6 +208,7 @@ class GeomancyViewModel(
     _activeCastingMethod.value = method
     _activeChart.value = chart
     _activeInterpretation.value = interpretation
+    _activeThemeName.value = ""
   }
 
   /**
@@ -271,6 +291,137 @@ class GeomancyViewModel(
         questionHouse = doc.questionHouse.toInt(),
         method = CastingMethod.fromName(doc.castingMethod),
       )
+    }
+  }
+
+  fun saveActiveThemeLocally(customName: String) {
+    val chart = _activeChart.value ?: return
+    val interpretation = _activeInterpretation.value ?: return
+    val method = _activeCastingMethod.value
+    val resolvedName = customName.trim().ifBlank {
+      interpretation.question.trim().ifBlank { "Thème M${interpretation.questionHouse}" }
+    }
+    viewModelScope.launch {
+      savedThemeRepository.saveTheme(
+        title = resolvedName,
+        chart = chart,
+        interpretation = interpretation,
+        method = method,
+      )
+      _activeThemeName.value = resolvedName
+      _statusMessage.value = "Thème « $resolvedName » enregistré dans la base locale."
+    }
+  }
+
+  fun renameLocalTheme(themeId: Long, newTitle: String) {
+    val trimmed = newTitle.trim()
+    if (trimmed.isEmpty()) return
+    viewModelScope.launch {
+      savedThemeRepository.renameTheme(themeId, trimmed)
+      _statusMessage.value = "Thème renommé en « $trimmed »."
+    }
+  }
+
+  fun deleteLocalTheme(themeId: Long) {
+    viewModelScope.launch {
+      savedThemeRepository.deleteTheme(themeId)
+      _statusMessage.value = "Thème local supprimé."
+    }
+  }
+
+  fun buildLocalThemeChartAndInterpretation(
+    entity: SavedThemeEntity,
+  ): Pair<GeomancyChart, GeomancyInterpretation>? {
+    val allFigures = figures.value
+    val allHouses = houses.value
+    val motherCodes = entity.mothersBinaryList()
+    if (allFigures.size < 16 || motherCodes.size != 4) return null
+    val byBinary = allFigures.associateBy { it.binaryCode }
+    val mothers = motherCodes.mapNotNull { byBinary[it] }
+    if (mothers.size != 4) return null
+    val housesMap = allHouses.associateBy { it.number }
+    val taskin = TaskinType.entries.firstOrNull { it.name == entity.taskinName }
+      ?: TaskinType.WEST_AFRICAN_BAMANANKAN
+    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+    val interp = GeomancyEngine.interpretChart(
+      chart = chart,
+      housesCatalog = housesMap,
+      figuresByBinary = byBinary,
+      question = entity.question,
+      questionHouse = entity.questionHouse,
+      taskin = taskin,
+    )
+    return chart to interp
+  }
+
+  fun reopenLocalTheme(entity: SavedThemeEntity) {
+    val allFigures = figures.value
+    val motherCodes = entity.mothersBinaryList()
+    if (allFigures.size < 16 || motherCodes.size != 4) return
+    val byBinary = allFigures.associateBy { it.binaryCode }
+    val mothers = motherCodes.mapNotNull { byBinary[it] }
+    if (mothers.size == 4) {
+      val taskin = TaskinType.entries.firstOrNull { it.name == entity.taskinName }
+        ?: TaskinType.WEST_AFRICAN_BAMANANKAN
+      _activeTaskin.value = taskin
+      castFromMothers(
+        mothers = mothers,
+        question = entity.question,
+        questionHouse = entity.questionHouse,
+        method = CastingMethod.fromName(entity.castingMethod),
+      )
+      _activeThemeName.value = entity.title
+    }
+  }
+
+  fun exportActiveThemePdf(context: Context, uri: Uri, themeTitle: String = "") {
+    val chart = _activeChart.value ?: return
+    val interpretation = _activeInterpretation.value ?: return
+    val housesSnapshot = houses.value
+    val resolvedTitle = themeTitle.trim()
+      .ifBlank { _activeThemeName.value }
+      .ifBlank { interpretation.question.ifBlank { "Thème Géomantique" } }
+    val appContext = context.applicationContext
+    viewModelScope.launch {
+      _isExportingPdf.value = true
+      val result = GeomancyPdfExporter.exportChartPdfToUri(
+        context = appContext,
+        uri = uri,
+        themeTitle = resolvedTitle,
+        chart = chart,
+        interpretation = interpretation,
+        houses = housesSnapshot,
+      )
+      _isExportingPdf.value = false
+      _statusMessage.value = if (result.isSuccess) {
+        "PDF exporté avec succès."
+      } else {
+        result.exceptionOrNull()?.localizedMessage ?: "Échec de l'export PDF."
+      }
+    }
+  }
+
+  fun exportLocalThemePdf(context: Context, uri: Uri, entity: SavedThemeEntity) {
+    val pair = buildLocalThemeChartAndInterpretation(entity) ?: return
+    val housesSnapshot = houses.value
+    val appContext = context.applicationContext
+    viewModelScope.launch {
+      _isExportingPdf.value = true
+      val result = GeomancyPdfExporter.exportChartPdfToUri(
+        context = appContext,
+        uri = uri,
+        themeTitle = entity.title,
+        chart = pair.first,
+        interpretation = pair.second,
+        houses = housesSnapshot,
+        timestampMillis = entity.createdAtMillis,
+      )
+      _isExportingPdf.value = false
+      _statusMessage.value = if (result.isSuccess) {
+        "PDF « ${entity.title} » exporté."
+      } else {
+        result.exceptionOrNull()?.localizedMessage ?: "Échec de l'export PDF."
+      }
     }
   }
 

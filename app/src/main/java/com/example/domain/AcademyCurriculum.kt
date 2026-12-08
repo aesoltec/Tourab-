@@ -75,13 +75,15 @@ object AcademyCurriculum {
       id = "pri_2",
       rank = AcademicRank.PRIMAIRE,
       orderInRank = 2,
-      title = "Polarité & Forme : Entrantes, Sortantes, Fixes & Mobiles",
+      title = "Polarité & Forme : Les 4 Familles de Mouvement (4×4=16)",
       durationLabel = "6 min",
-      keyConcept = "La silhouette des points révèle si l'énergie entre dans la maison, en sort, se fige ou voyage.",
+      keyConcept = "La comparaison entre la Tête (ligne 1) et les Pieds (ligne 4) partage parfaitement les 16 figures en 4 Mobiles, 4 Fixes, 4 Entrantes et 4 Sortantes.",
       bodyParagraphs = listOf(
-        "Lorsque la pointe (1 point) regarde vers le bas et la base large vers le haut (ex : Malejou 2111, Nounkoro 2211, Kalalaw 1122), l'énergie est ENTRANTE : ce qui arrive s'installe et demeure.",
-        "Lorsque la pointe est en haut et la base ouverte en bas (ex : Adama 1222, Albayada 2212, Loussine 1112), l'énergie est SORTANTE : la chose part vite, rayonne à l'extérieur ou s'échappe si on ne la retient pas.",
-        "Les figures symétriques comme Mansa Solomani (1221), Badra Aliou (2112) ou Moussa (2222) sont FIXES (stabilité), tandis que Tariki (1111) est MOBILE par essence."
+        "En comparant la 1re rangée (Tête / Feu) et la 4e rangée (Pieds / Terre), la géomancie établit 4 groupes rigoureusement équilibrés de 4 figures :",
+        "• 4 Mobiles (1xx1 : Youssouf, Tariki, Mansa Solomani, Tontigui) : tête et pieds ouverts, la situation bouge vite et voyage.",
+        "• 4 Fixes (2xx2 : Albayada, Lomara, Badra Aliou, Moussa) : tête et pieds posés et stables, la situation s'enracine durablement.",
+        "• 4 Entrantes (2xx1 : Malejou, Mankoussi, Nounkoro, Mori Zoumana) : tête réceptive et pied d'ancrage, ce qui arrive s'installe.",
+        "• 4 Sortantes (1xx2 : Adama, Ngansa, Kalalaw, Loussine) : tête active et base ouverte, l'énergie se diffuse vers l'extérieur."
       ),
       interactiveTip = "Pour une question financière (M2), une figure Entrante retient l'argent ; pour une maladie (M6), une Sortante évacue le mal !",
       exampleFigureBinary = "2111",
@@ -159,14 +161,14 @@ object AcademyCurriculum {
       id = "lyc_1",
       rank = AcademicRank.LYCEE,
       orderInRank = 1,
-      title = "Transposition : Engendrer les 4 Filles (M5 à M8)",
+      title = "Former les 4 Filles (M5 à M8) à partir des 4 Mères",
       durationLabel = "7 min",
-      keyConcept = "Les 4 Mères contiennent déjà les 4 Filles par lecture horizontale de leurs lignes élémentaires.",
+      keyConcept = "Les 4 Filles se lisent simplement en prenant les étages des 4 Mères de gauche à droite ou de droite à gauche.",
       bodyParagraphs = listOf(
-        "Le géomancien ne tire que 4 figures Mères (M1, M2, M3, M4). Il en déduit les 4 Filles par transposition matricielle :",
-        "La Fille M5 est formée par les 4 lignes Feu (Têtes) de M1, M2, M3 et M4 lues de haut en bas. M6 assemble les 4 lignes Air (Poitrines), M7 les 4 lignes Eau (Ventres) et M8 les 4 lignes Terre (Pieds)."
+        "On ne tire au hasard que 4 figures Mères (M1, M2, M3, M4). Les 4 Filles en sortent directement par une lecture en travers :",
+        "La 1re Fille (M5) rassemble les 4 lignes du haut (Têtes / Feu) de M1, M2, M3 et M4. La 2e Fille (M6) rassemble leurs 4 lignes Air (Poitrines), M7 leurs 4 lignes Eau (Ventres) et M8 leurs 4 lignes Terre (Pieds)."
       ),
-      interactiveTip = "Si vous changez la tête (Feu) d'une seule Mère, la Fille M5 change aussitôt et entraîne en cascade M11, M14, M15 et M16 !",
+      interactiveTip = "Si vous changez la tête d'une seule Mère, la Fille M5 change aussitôt et entraîne M11, M14, M15 et M16 avec elle !",
       exampleFigureBinary = "2122",
       xpReward = 110,
     ),
@@ -174,14 +176,14 @@ object AcademyCurriculum {
       id = "lyc_2",
       rank = AcademicRank.LYCEE,
       orderInRank = 2,
-      title = "Algèbre de Copulation : Nièces, Témoins, Juge & M16",
+      title = "Addition des Figures : Nièces, Témoins, Juge & M16",
       durationLabel = "8 min",
-      keyConcept = "Addition modulo 2 : Pair+Pair = 2, Impair+Impair = 2, Pair+Impair = 1.",
+      keyConcept = "Règle simple d'addition : 1+1 donne 2 (pair), 2+2 donne 2 (pair), 1+2 donne 1 (impair).",
       bodyParagraphs = listOf(
-        "La copulation (⊕) additionne deux figures étage par étage : 1+1=2 (pair), 2+2=2 (pair), 1+2=1 (impair). En mathématiques modernes, c'est une parité exacte.",
-        "L'arbre se construit ensuite sans hasard : M9 = M1⊕M2, M10 = M3⊕M4, M11 = M5⊕M6, M12 = M7⊕M8. Puis M13 = M9⊕M10, M14 = M11⊕M12, M15 (le Juge) = M13⊕M14, et enfin M16 (la Sentence / Sur-Juge) = M15⊕M1."
+        "Pour unir deux figures, on additionne leurs points étage par étage : deux nombres identiques donnent 2 points (pair), et un 1 avec un 2 donnent 1 point (impair).",
+        "Les 8 dernières maisons se calculent ainsi étape par étape : M9 = M1+M2, M10 = M3+M4, M11 = M5+M6, M12 = M7+M8. Ensuite les Témoins : M13 = M9+M10 et M14 = M11+M12. Puis le Juge M15 = M13+M14, et enfin le Mot final M16 = M15+M1."
       ),
-      interactiveTip = "Moussa (2222) est l'élément neutre de la copulation : toute figure copulée avec Moussa reste identique à elle-même !",
+      interactiveTip = "Moussa (2-2-2-2) ne modifie jamais la figure avec laquelle on l'additionne : elle reste exactement la même !",
       exampleFigureBinary = "2121",
       xpReward = 110,
     ),
@@ -193,7 +195,7 @@ object AcademyCurriculum {
       durationLabel = "8 min",
       keyConcept = "Le Mizan contrôle la parité du Juge (toujours pair) ; Sidq al-Raml vérifie si le sable répond avec sincérité.",
       bodyParagraphs = listOf(
-        "Avant toute lecture, le Maître applique le « Mizan » : la somme des points de M15 vaut obligatoirement 4, 6 ou 8 (toujours pair). De plus, comme l'enseigne Cheikh Muhammad bin Shamas al-Bahri dans Al-Fulak al-Mashhun (pp. 89–90), on contrôle le Sidq al-Raml en copulant (M3 ⊕ M5) avec (M11 ⊕ M15).",
+        "Avant toute lecture, le Maître applique le « Mizan » : la somme des points de M15 vaut obligatoirement 4, 6 ou 8 (toujours pair). De plus, l'équilibre existe même dans le thème au repos (disposition initiale de repos) : les quatre quarts de la roue géomantique s'équilibrent mathématiquement à 24 points chacun (M1–M4 = 24 pts, M5–M8 = 24 pts, M9–M12 = 24 pts, M13–M16 = 24 pts), pour un total absolu de 96 points.",
         "Si cette figure témoin figure déjà dans les 16 maisons de l'écu, le thème parle clair (Sadiq). Si toutes les Mères sont Fixes ou Sortantes, le maître recommande d'apaiser le doute intérieur (Idtirab al-Niyyah)."
       ),
       interactiveTip = "Notre Atelier calcule automatiquement le Mizan et le Sidq al-Raml à chaque tirage !",
@@ -210,12 +212,12 @@ object AcademyCurriculum {
       orderInRank = 1,
       title = "Passations, Pont Secret & Nazar / Nutq / Ittisal / Infisal",
       durationLabel = "8 min",
-      keyConcept = "Les répétitions relient les secteurs ; inverser un seul étage élémentaire dévoile Regard, Parole, Union et Issue.",
+      keyConcept = "Les figures qui se répètent relient des domaines de la vie ; changer un seul étage dévoile Regard, Parole, Union et Issue.",
       bodyParagraphs = listOf(
-        "Lorsqu'une figure se répète dans deux ou trois maisons (Passation), elle transporte l'action d'un domaine à l'autre. Parallèlement, la copulation M1 ⊕ Mq montre le lien caché entre le Demandeur et sa quête.",
-        "Dans Al-Fulak al-Mashhun (pp. 40–41, 225–245), les maîtres inversent une seule ligne d'une figure (1↔2) pour lire ses 4 aspects vitaux : le Feu (⊕ Adama) = Nazar (le Regard), l'Air (⊕ Lomara) = Nutq (la Parole), l'Eau (⊕ Albayada) = Ittisal (l'Union) et la Terre (⊕ Mankoussi) = Infisal (la Séparation ou l'Issue)."
+        "Lorsqu'une même figure apparaît dans deux ou trois maisons (Passation), elle crée un pont direct entre ces domaines de vie. De même, additionner M1 et la maison de votre question (Mq) montre ce qui lie votre état d'esprit à votre objectif.",
+        "Dans Al-Fulak al-Mashhun (pp. 40–41, 225–245), on observe aussi ce qui change si l'on inverse un seul étage (1↔2) : la Tête (Feu) montre le Regard (Nazar), la Poitrine (Air) la Parole (Nutq), le Ventre (Eau) l'Entente (Ittisal) et les Pieds (Terre) l'Issue finale (Infisal)."
       ),
-      interactiveTip = "Consultez la section 10 de l'interprétation pour voir instantanément le Nazar, Nutq, Ittisal et Infisal de votre maison ciblée.",
+      interactiveTip = "Consultez la section 10 du résultat pour voir facilement le Regard, la Parole, l'Union et l'Issue autour de votre question.",
       exampleFigureBinary = "2112",
       xpReward = 130,
     ),
@@ -223,14 +225,14 @@ object AcademyCurriculum {
       id = "lic_2",
       rank = AcademicRank.LICENCE,
       orderInRank = 2,
-      title = "Les Regards (Aspects) entre les 12 Maisons",
+      title = "Comment les 12 Maisons se regardent entre elles",
       durationLabel = "8 min",
-      keyConcept = "Conjonction, Sextile (60°), Carré (90°), Trigone (120°) et Opposition (180°) gouvernent les dialogues.",
+      keyConcept = "Selon l'écart entre M1 et votre maison ciblée, la situation est fluide, face à face ou demande un effort.",
       bodyParagraphs = listOf(
-        "Inspirée de la géométrie céleste d''Ilm al-Raml, la lecture des Regards mesure l'angle entre la Maison 1 (le Consultant) et la Maison de la question Mq :",
-        "• Trigone (écart de 4 maisons, ex M1–M5, M1–M9) : soutien fluide et bénédiction naturelle.\n• Sextile (écart de 2, ex M1–M3, M1–M11) : opportunité par l'entourage ou les amis.\n• Carré (écart de 3, ex M1–M4, M1–M10) : effort discipliné requis.\n• Opposition (écart de 6, M1–M7) : face-à-face, partenariat ou confrontation."
+        "Pour savoir si votre posture (M1) s'accorde avec la maison de votre question (Mq), on compte simplement le nombre de maisons qui les séparent :",
+        "• Écart de 4 maisons (M1–M5, M1–M9) : Entente naturelle (Trigone), l'affaire avance sans grand obstacle.\n• Écart de 2 maisons (M1–M3, M1–M11) : Bonne ouverture grâce aux proches ou aux amis.\n• Écart de 3 maisons (M1–M4, M1–M10) : Effort nécessaire (Carré), il faut persévérer.\n• Écart de 6 maisons (M1–M7) : Face-à-face direct (Opposition), dialogue ou négociation indispensable."
       ),
-      interactiveTip = "Les maisons d'écart 1 ou 5 (M2, M6, M8, M12) ne « regardent » pas M1 : elles agissent dans l'ombre sans dialogue direct.",
+      interactiveTip = "Les maisons situées à 1 ou 5 pas de M1 (M2, M6, M8, M12) agissent de façon plus discrète, sans contact direct avec M1.",
       exampleFigureBinary = "1211",
       xpReward = 130,
     ),
@@ -238,14 +240,14 @@ object AcademyCurriculum {
       id = "lic_3",
       rank = AcademicRank.LICENCE,
       orderInRank = 3,
-      title = "Voie du Point (Tariq al-Nuqta) & Les 4 Essences Pures",
+      title = "D'où vient la réponse (Voie du Point) & Les 4 Forces pures",
       durationLabel = "9 min",
-      keyConcept = "Remonter l'impulsion impaire depuis le Juge et extraire Nar al-Nar, Hawa al-Hawa, Ma' al-Ma' et Turab al-Turab.",
+      keyConcept = "Remonter les points impairs depuis le Juge et rassembler Feu pur, Air pur, Eau pure et Terre pure.",
       bodyParagraphs = listOf(
-        "La « Voie du Point » remonte le point impair (1) depuis le Juge M15 via les Témoins et Nièces jusqu'à la maison racine (M1..M8) qui déclenche réellement l'issue.",
-        "En complément, Al-Fulak al-Mashhun (pp. 77–79) extrait les 4 Essences Pures : Nar al-Nar (lignes Feu de M1, M5, M9, M13), Hawa al-Hawa (Air de M2, M6, M10, M14), Ma' al-Ma' (Eau de M3, M7, M11, M15) et Turab al-Turab (Terre de M4, M8, M12, M16), révélant la quintessence invisible de tout l'écu."
+        "La « Voie du Point » remonte le fil des points impairs (1) depuis le Juge (M15) en passant par les Témoins et Nièces jusqu'à la maison de départ (M1 à M8) qui déclenche vraiment la situation.",
+        "De plus, Al-Fulak al-Mashhun (pp. 77–79) extrait les 4 Essences pures en réunissant les lignes Feu de M1, M5, M9, M13 ; l'Air de M2, M6, M10, M14 ; l'Eau de M3, M7, M11, M15 et la Terre de M4, M8, M12, M16 pour révéler l'ambiance profonde du tirage."
       ),
-      interactiveTip = "Observez à la fois la Voie du Point (section 6) et les 4 Essences Pures (section 11) lors de vos tirages.",
+      interactiveTip = "Observez à la fois la maison d'origine (section 6) et les 4 forces pures (section 11) lors de vos tirages.",
       exampleFigureBinary = "1121",
       xpReward = 140,
     ),
@@ -259,12 +261,12 @@ object AcademyCurriculum {
       orderInRank = 1,
       title = "Amitié & Inimitié des 4 Éléments",
       durationLabel = "7 min",
-      keyConcept = "Feu+Air et Eau+Terre sont amis ; Feu+Eau et Air+Terre sont en inimitié.",
+      keyConcept = "Feu+Air et Eau+Terre s'entraident ; Feu+Eau et Air+Terre se freinent.",
       bodyParagraphs = listOf(
-        "Un Maître ne lit jamais deux figures sans vérifier leur chimie élémentaire : le Feu et l'Air s'entraident (le vent attise la flamme), l'Eau et la Terre se fécondent (la pluie nourrit le champ).",
-        "À l'inverse, Feu contre Eau produit vapeur et conflit, tandis que Air contre Terre crée friction et dispersion. Ce rapport entre M1, Mq et M15 ajuste la vitesse et la paix de la réalisation."
+        "Un Maître vérifie toujours comment les éléments se répondent : le Feu et l'Air s'entraident (le souffle attise la flamme), l'Eau et la Terre se fécondent (la pluie fait pousser le champ).",
+        "À l'inverse, Feu contre Eau crée des tensions, et Air contre Terre crée des blocages pratiques. Ce rapport entre M1, votre question et le Juge montre si la route est calme ou demande de la patience."
       ),
-      interactiveTip = "Utilisez le laboratoire « Copulation & Amitié » dans l'Académie pour tester les réactions élémentaires de n'importe quel couple de figures !",
+      interactiveTip = "Utilisez l'« Atelier d'Addition » dans l'Académie pour tester comment deux figures s'entendent ensemble !",
       exampleFigureBinary = "2212",
       xpReward = 150,
     ),
@@ -328,7 +330,7 @@ object AcademyCurriculum {
         "Le Maître Suprême déroule la lecture en quatre vagues : 1) L'état d'âme du consultant (M1) et sa résonance avec sa question (Mq, Aspect, Amitié Élémentaire, M1⊕Mq) ; 2) Les racines dynamiques (Passations et Voie du Point) ; 3) L'arc temporel (Témoin Droit M13 → Témoin Gauche M14 → Verdict du Juge M15 vérifié par le Mizan).",
         "4) Enfin, la 16e Maison (Ala ka Kuma = M15 ⊕ M1) révèle la sagesse spirituelle finale : comment l'être humain s'accorde avec la décision du destin."
       ),
-      interactiveTip = "Avant de lire le verdict algorithmique d'un tirage, entraînez-vous à formuler votre propre synthèse orale des 16 maisons.",
+      interactiveTip = "Avant de lire l'analyse automatique d'un tirage, entraînez-vous à résumer vous-même ce que disent les 16 maisons.",
       exampleFigureBinary = "2211",
       xpReward = 200,
     ),
@@ -425,17 +427,17 @@ object AcademyCurriculum {
     AcademicRank.LYCEE to listOf(
       QuizQuestion(
         id = "q_lyc_1",
-        prompt = "Quel est le résultat de la copulation entre Tariki (1111) et Moussa (2222) ?",
+        prompt = "Quel est le résultat quand on additionne Tariki (1111) et Moussa (2222) ?",
         options = listOf("2222 (Moussa)", "1111 (Tariki)", "1212 (Ngansa)"),
         correctIndex = 1,
-        explanation = "1+2=3 (impair -> 1) sur chaque ligne : copuler avec Moussa (2222) laisse toute figure inchangée !",
+        explanation = "1+2 donne 1 (impair) sur chaque étage : additionner avec Moussa (2222) laisse toute figure inchangée !",
       ),
       QuizQuestion(
         id = "q_lyc_2",
         prompt = "Comment sont formées les 4 Filles (M5, M6, M7, M8) ?",
-        options = listOf("Par tirage aléatoire", "Par transposition horizontale des 4 lignes des Mères M1–M4", "Par copulation de M13 et M14"),
+        options = listOf("Par tirage aléatoire", "En lisant en travers les 4 étages des Mères M1–M4", "En additionnant M13 et M14"),
         correctIndex = 1,
-        explanation = "M5 rassemble les 4 Têtes (Feu) des Mères, M6 l'Air, M7 l'Eau et M8 la Terre.",
+        explanation = "M5 rassemble les 4 Têtes (Feu) des Mères, M6 leurs 4 lignes Air, M7 l'Eau et M8 la Terre.",
       ),
       QuizQuestion(
         id = "q_lyc_3",
@@ -455,10 +457,10 @@ object AcademyCurriculum {
       ),
       QuizQuestion(
         id = "q_lic_2",
-        prompt = "Quel aspect géométrique relie M1 à M5 et M1 à M9 (écart de 4 maisons) ?",
-        options = listOf("L'Opposition (180°)", "Le Trigone (120°, harmonie fluide)", "Le Carré (90°)"),
+        prompt = "Quelle relation relie M1 à M5 et M1 à M9 (écart de 4 maisons) ?",
+        options = listOf("Un face-à-face tendu", "Une entente naturelle et fluide (Trigone)", "Un obstacle majeur"),
         correctIndex = 1,
-        explanation = "Un écart de 4 maisons forme un Trigone : soutien naturel sans friction majeure.",
+        explanation = "Un écart de 4 maisons forme une entente naturelle : les affaires avancent sans grand obstacle.",
       ),
       QuizQuestion(
         id = "q_lic_3",

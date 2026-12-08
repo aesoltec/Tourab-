@@ -14,10 +14,10 @@ enum class TaskinType(
   WEST_AFRICAN_BAMANANKAN(
     number = 1,
     title = "1. Taskin Bamanankan & Bazdah (2-7-4-8)",
-    traditionOrigin = "Tradition Mandingue (Afrique de l'Ouest) • Concordance exacte avec Bazdah Al-Zanati (Al-Fulak al-Mashhun, p. 46)",
-    summary = "L'ordre canonique de Youssouf (M1) à Moussa (M16) : les récits prophétiques mandingues suivent exactement la formule Bazdah Feu=2, Air=7, Eau=4, Terre=8 mod 16 !",
-    context = "Transmis en Afrique de l'Ouest chez les Bambaras, Malinkés, Peuls et Soninkés, cet ordre de 16 maisons de repos correspond mathématiquement à la loi arabe « ب ز د ح » (Bazdah : Ba=2 Feu, Zay=7 Air, Dal=4 Eau, Ha=8 Terre, total 21) exposée par Cheikh al-Bahri dans Al-Fulak al-Mashhun.",
-    method = "Double lecture unifiée : attribution directe par archétype prophétique (Youssouf→Moussa) et calcul exact (2×Feu + 7×Air + 4×Eau + 8×Terre) mod 16 où chaque point (1) active le poids.",
+    traditionOrigin = "Tradition d'Afrique de l'Ouest • Même ordre que Bazdah Al-Zanati (Al-Fulak al-Mashhun, p. 46)",
+    summary = "L'ordre habituel de Youssouf (M1) à Moussa (M16) : il suit exactement la formule ancienne Feu=2, Air=7, Eau=4, Terre=8 (en retirant 16).",
+    context = "Transmis en Afrique de l'Ouest chez les Bambaras, Malinkés, Peuls et Soninkés, cet ordre de 16 maisons correspond exactement à la règle arabe « ب ز د ح » (Feu=2, Air=7, Eau=4, Terre=8) décrite dans le livre Al-Fulak al-Mashhun.",
+    method = "Chaque figure reçoit sa place de M1 à M16 : soit directement par son nom traditionnel (de Youssouf à Moussa), soit en additionnant les poids des lignes qui portent 1 seul point (Feu=2, Air=7, Eau=4, Terre=8) puis en retirant 16 si le total dépasse 16.",
     procedures = listOf(
       "1. Tracer les 4 Mères (M1–M4) de droite à gauche sur le sable et dériver les 16 maisons.",
       "2. Identifier la maison natale (« Maison de repos ») de chaque figure selon la liste M1..M16 ci-dessous.",
@@ -81,18 +81,18 @@ enum class TaskinType(
 
   ABDAH_HISABI_JAWZ(
     number = 3,
-    title = "3. Taskin Abdah Calculé (أ ب د ح : 1-2-4-8 • Al-Barbari)",
+    title = "3. Taskin Abdah Calculé (1-2-4-8 • Al-Barbari)",
     traditionOrigin = "Cheikh Khalaf Al-Barbari • Al-Fulak al-Mashhun (pp. 53–56)",
-    summary = "Calculé par doublement géométrique (Jawz al-Zawj) : Feu=1, Air=2, Eau=4, Terre=8 modulo 16.",
-    context = "Transmis dans Al-Fulak al-Mashhun sous le nom de Jawz al-Zawj (« progression de l'échiquier »), ce Taskin attribue aux 4 éléments les puissances de 2 (Alif=1, Ba=2, Dal=4, Ha=8). Chaque point ouvert (1) ajoute le poids de son élément.",
-    method = "Somme binaire exacte : rang = (1×Feu + 2×Air + 4×Eau + 8×Terre) mod 16 (où point=1, trait=0, et 0→16 Moussa).",
+    summary = "Ordre obtenu en doublant les valeurs à chaque étage : Feu=1, Air=2, Eau=4, Terre=8 (puis en retirant 16 si besoin).",
+    context = "Transmis dans Al-Fulak al-Mashhun, ce tableau donne à chaque ligne portant un point unique (1) une valeur qui double de haut en bas : 1, 2, 4 et 8.",
+    method = "On additionne 1 (Feu), 2 (Air), 4 (Eau) et 8 (Terre) pour chaque ligne à 1 point. Si le total vaut 0, on place la figure en 16e position (Moussa).",
     procedures = listOf(
-      "1. Convertir chaque point impair (1) de la figure en valeur active : Feu=1, Air=2, Eau=4, Terre=8.",
-      "2. Additionner ces poids pour obtenir un rang unique de 1 (Adama) à 16 (Moussa).",
-      "3. Utiliser ce rang pour déceler l'objet caché (Khabiya) ou extraire les degrés dans le Thème Intérieur.",
-      "4. Multiplier par l'élément dominant si la question porte sur une somme d'argent ou un délai."
+      "1. Pour chaque ligne qui n'a qu'1 point, comptez sa valeur : Feu=1, Air=2, Eau=4, Terre=8.",
+      "2. Additionnez ces valeurs pour trouver la place de la figure, de 1 (Adama) à 16 (Moussa).",
+      "3. Utilisez ce rang pour chercher une chose cachée ou un objet perdu.",
+      "4. Si la question porte sur une somme d'argent ou un délai, croisez avec l'élément dominant."
     ),
-    purpose = "Détection des choses cachées (Khabiya), calculs d'arithmancie exacte et décryptage des causes secrètes.",
+    purpose = "Trouver une chose cachée (Khabiya), faire des calculs précis et comprendre les causes secrètes.",
     orderedBinaryCodes = listOf(
       "1222", // 1  (1)
       "2122", // 2  (2)
@@ -175,18 +175,18 @@ enum class TaskinType(
 
   AYQAGH_MARATIB(
     number = 6,
-    title = "6. Taskin Ayqa'gh (أ ي ق غ : 1-10-100-1000 mod 16)",
-    traditionOrigin = "Al-Fulak al-Mashhun (pp. 52–53) • Science des Ordres Décimaux",
-    summary = "Bijection décimale sacrée : Feu=1 (Unités), Air=10 (Dizaines), Eau=100 (Centaines), Terre=1000 (Milliers) mod 16.",
-    context = "Enseigné dans Al-Fulak al-Mashhun sous le nom d'Ayqa'gh (Alif=1, Ya=10, Qaf=100, Ghayn=1000), ce Taskin relie chaque maison du thème aux quatre ordres numériques de la création.",
-    method = "Addition modulo 16 des poids (Feu=1, Air=10, Eau=4 [100 mod 16], Terre=8 [1000 mod 16]) pour chaque point impair (1).",
+    title = "6. Taskin Ayqa'gh (1-10-100-1000)",
+    traditionOrigin = "Al-Fulak al-Mashhun (pp. 52–53)",
+    summary = "Classement par grands nombres : Feu=1 (Unités), Air=10 (Dizaines), Eau=100 (Centaines), Terre=1000 (Milliers).",
+    context = "Enseigné dans Al-Fulak al-Mashhun, ce tableau relie les quatre lignes aux unités, dizaines, centaines et milliers.",
+    method = "On additionne 1 (Feu), 10 (Air), 100 (Eau) et 1000 (Terre) pour chaque ligne à 1 point, puis on retire 16 autant de fois que possible pour obtenir un rang de 1 à 16.",
     procedures = listOf(
-      "1. Attribuer 1 au Feu, 10 à l'Air, 100 à l'Eau et 1000 à la Terre lorsque la ligne porte un point (1).",
-      "2. Réduire la somme modulo 16 (si divisible par 16 → M16 Moussa).",
-      "3. Vérifier le rang obtenu pour estimer les quantités (dizaines, centaines, milliers) et la portée sociale d'une affaire.",
-      "4. Croiser le rang Ayqa'gh de M15 avec la question posée."
+      "1. Attribuer 1 au Feu, 10 à l'Air, 100 à l'Eau et 1000 à la Terre lorsque la ligne porte 1 seul point.",
+      "2. Retirer 16 du total jusqu'à obtenir un nombre de 1 à 16 (si le reste est 0, le rang est 16 : Moussa).",
+      "3. Se servir de ce rang pour estimer des quantités (dizaines, centaines, milliers) ou l'ampleur d'une affaire.",
+      "4. Comparer avec la figure du Juge (M15) pour préciser l'estimation."
     ),
-    purpose = "Estimation des grandes quantités (argent, foules, portées lointaines) et lecture fine des influences matérielles et spirituelles.",
+    purpose = "Estimer des quantités importantes (sommes, personnes, portées) et lire l'ampleur concrète d'une situation.",
     orderedBinaryCodes = listOf(
       "1222", // 1    -> 1   Adama
       "2121", // 1008 -> 2   Mori Zoumana (10+1000=1010 ≡ 2 mod 16)
@@ -453,33 +453,130 @@ object TaskinAnalyzer {
     }
     val diff = ((houseB - houseA + 12) % 12).let { if (it > 6) 12 - it else it }
     return when (diff) {
-      6 -> "Opposition (180° — Face-à-face)" to "Aspect de confrontation, de miroir ou de négociation obligatoire entre vos intentions (M$houseA) et la maison visée (M$houseB)."
-      4 -> "Trigone (120° — Harmonie fluide)" to "Grand aspect de soutien naturel : l'énergie circule sans friction majeure entre M$houseA et M$houseB."
-      3 -> "Carré (90° — Tension dynamique)" to "Aspect d'épreuve constructive : l'objectif est atteignable mais exige discipline, patience et dépassement d'un obstacle."
-      2 -> "Sextile (60° — Opportunité ouverte)" to "Aspect d'ouverture et d'entente : des alliés ou démarches actives permettent de concrétiser la promesse."
-      1, 5 -> "Voisinage / Inconjonction" to "Les deux maisons ne se voient pas directement : un intermédiaire (Passation ou Témoins) est nécessaire pour relier M$houseA et M$houseB."
-      else -> "Lien d'écho" to "Interaction indirecte à lire par les Témoins."
+      6 -> "Face-à-face (Maison opposée)" to "Les deux maisons se font face : la situation demande une discussion directe, une négociation ou un accord entre vous (M$houseA) et votre sujet (M$houseB)."
+      4 -> "Entente naturelle (Trigone)" to "Les choses circulent facilement et s'entraident entre M$houseA et M$houseB."
+      3 -> "Effort nécessaire (Carré)" to "Le but est accessible, mais demande de la patience, du travail et de surmonter un obstacle entre M$houseA et M$houseB."
+      2 -> "Bonne ouverture (Sextile)" to "Des occasions favorables et des personnes prêtes à aider relient M$houseA et M$houseB."
+      1, 5 -> "Lien indirect" to "Les deux maisons ne se voient pas directement : observez si la même figure se répète entre elles pour comprendre le lien."
+      else -> "Lien d'écho" to "Interaction indirecte à lire grâce aux Témoins."
     }
   }
 
   fun elementalRelationship(a: GeomancyElement, b: GeomancyElement): Pair<String, String> {
     if (a == b) {
-      return "Amitié Parfaite (Même Élément : ${a.label})" to "Résonance directe : les deux figures partagent le même souffle et renforcent mutuellement leur nature."
+      return "Amitié Parfaite (Même Élément : ${a.label})" to "Les deux figures partagent exactement le même élément et vont dans le même sens."
     }
     val pair = setOf(a, b)
     return when (pair) {
       setOf(GeomancyElement.FEU, GeomancyElement.AIR) ->
-        "Amitié Active (Feu & Air)" to "L'Air attise le Feu : dynamisme rapide, idées claires qui passent à l'action."
+        "Amitié Active (Feu et Air)" to "Le souffle de l'Air anime le Feu : les idées passent vite à l'action."
       setOf(GeomancyElement.EAU, GeomancyElement.TERRE) ->
-        "Amitié Féconde (Eau & Terre)" to "L'Eau nourrit la Terre : maturation patiente, fertilité et résultats durables."
+        "Amitié Féconde (Eau et Terre)" to "L'Eau nourrit la Terre : les efforts mûrissent calmement et donnent des résultats solides."
       setOf(GeomancyElement.FEU, GeomancyElement.EAU) ->
-        "Inimitié Élémentaire (Feu & Eau)" to "Tension entre l'ardeur et l'émotion : risque de conflit, d'extinction d'élan ou de malentendu."
+        "Inimitié (Feu et Eau)" to "Le Feu et l'Eau s'opposent : risque de tension, de fatigue ou d'incompréhension."
       setOf(GeomancyElement.AIR, GeomancyElement.TERRE) ->
-        "Inimitié / Friction (Air & Terre)" to "L'esprit veut aller vite mais la matière résiste : retards pratiques ou désaccord concret."
+        "Inimitié (Air et Terre)" to "L'esprit veut aller vite mais le concret freine : avancez étape par étape."
       setOf(GeomancyElement.FEU, GeomancyElement.TERRE) ->
-        "Neutralité Constructive (Feu & Terre)" to "L'ardeur doit accepter la lenteur du concret pour bâtir quelque chose de solide."
+        "Entente patiente (Feu et Terre)" to "L'élan du Feu doit accepter la patience de la Terre pour bâtir du durable."
       else ->
-        "Neutralité Sensible (Air & Eau)" to "Échange entre raison et sensibilité : clarifiez vos attentes pour éviter la confusion."
+        "Entente sensible (Air et Eau)" to "Mélange entre réflexion et émotion : clarifiez bien vos paroles pour éviter tout malentendu."
+    }
+  }
+
+  /**
+   * Élément d'une position (1..16) selon le Taskin actif, d'après les manuscrits :
+   * - Bazdah Élémentaire (360°) : M1–M4 Feu, M5–M8 Air, M9–M12 Eau, M13–M16 Terre.
+   * - Bamanankan & Bazdah (2-7-4-8) : suite cyclique 1-2-3-4 Feu, Air, Eau, Terre (alignée sur 11xx, 12xx, 21xx, 22xx).
+   * - Al-Burooj & autres Tasakîn : cycle zodiacal des maisons (M1,5,9 Feu • M2,6,10 Terre • M3,7,11 Air • M4,8,12 Eau ; et M13 Feu, M14 Air, M15 Terre, M16 Eau).
+   */
+  fun positionElementForTaskin(taskin: TaskinType, position: Int): GeomancyElement {
+    val safePos = position.coerceIn(1, 16)
+    return when (taskin) {
+      TaskinType.BAZDAH_DAIRAH -> when (safePos) {
+        in 1..4 -> GeomancyElement.FEU
+        in 5..8 -> GeomancyElement.AIR
+        in 9..12 -> GeomancyElement.EAU
+        else -> GeomancyElement.TERRE
+      }
+      TaskinType.WEST_AFRICAN_BAMANANKAN -> when ((safePos - 1) % 4) {
+        0 -> GeomancyElement.FEU
+        1 -> GeomancyElement.AIR
+        2 -> GeomancyElement.EAU
+        else -> GeomancyElement.TERRE
+      }
+      else -> when (safePos) {
+        1, 5, 9, 13 -> GeomancyElement.FEU
+        2, 6, 10, 14 -> GeomancyElement.AIR
+        3, 7, 11, 15 -> GeomancyElement.EAU
+        else -> GeomancyElement.TERRE
+      }
+    }
+  }
+
+  /**
+   * Élément attribué à une figure précise en fonction du Taskin sélectionné :
+   * - Dans Bazdah 360° (Taskin 5), les 4 quatuors donnent 4 Feu, 4 Air (dont Tontigui 1211), 4 Eau et 4 Terre.
+   * - Dans Bamanankan / cycle 1-2-3-4 (Taskin 1), la figure suit la classification traditionnelle d'Afrique de l'Ouest
+   *   (avec mention de sa classe 11xx=Feu, 12xx=Air, 21xx=Eau, 22xx=Terre dans le cycle 1-2-3-4).
+   * - Dans Al-Burooj (Taskin 11), la figure prend l'élément du signe / pilier qu'elle occupe.
+   * - Dans les autres Tasakîn, on montre l'élément traditionnel de la figure et l'élément de sa place M1..M16.
+   */
+  fun figureElementInTaskin(
+    taskin: TaskinType,
+    binaryCode: String,
+    traditionalElement: GeomancyElement,
+  ): Pair<GeomancyElement, String> {
+    val rank = taskin.restingHouseOf(binaryCode)
+    val posElement = positionElementForTaskin(taskin, rank)
+    return when (taskin) {
+      TaskinType.BAZDAH_DAIRAH -> {
+        val label = when (posElement) {
+          GeomancyElement.FEU -> "Quart Feu (M1–M4)"
+          GeomancyElement.AIR -> "Quart Air (M5–M8)"
+          GeomancyElement.EAU -> "Quart Eau (M9–M12)"
+          GeomancyElement.TERRE -> "Quart Terre (M13–M16)"
+        }
+        posElement to "$label • Rang M$rank"
+      }
+      TaskinType.WEST_AFRICAN_BAMANANKAN -> {
+        traditionalElement to "Bamanankan M$rank • Cycle 1-2-3-4 : ${posElement.label}"
+      }
+      TaskinType.AL_BUROOJ_ZODIAC -> {
+        val note = if (rank <= 12) "Signe n°$rank (${posElement.label})" else "Pilier M$rank (${posElement.label})"
+        posElement to note
+      }
+      else -> {
+        traditionalElement to "Figure ${traditionalElement.label} • Place M$rank (${posElement.label})"
+      }
+    }
+  }
+
+  fun filterFiguresByElement(
+    figures: List<GeomancyFigure>,
+    taskin: TaskinType,
+    selectedElement: GeomancyElement?,
+  ): List<GeomancyFigure> {
+    if (selectedElement == null) return figures
+    return figures.filter { fig ->
+      figureElementInTaskin(taskin, fig.binaryCode, fig.element).first == selectedElement
+    }
+  }
+
+  fun filterFigures(
+    figures: List<GeomancyFigure>,
+    taskin: TaskinType,
+    selectedElement: GeomancyElement? = null,
+    selectedNature: GeomanticNature? = null,
+    selectedGender: FigureGender? = null,
+    selectedSpiritRealm: FigureSpiritRealm? = null,
+  ): List<GeomancyFigure> {
+    return figures.filter { fig ->
+      val (taskinElem, _) = figureElementInTaskin(taskin, fig.binaryCode, fig.element)
+      val stdFig = GeomanticFigure.fromCatalogFigure(fig)
+      (selectedElement == null || taskinElem == selectedElement) &&
+        (selectedNature == null || stdFig.nature == selectedNature) &&
+        (selectedGender == null || fig.gender == selectedGender) &&
+        (selectedSpiritRealm == null || fig.spiritRealm == selectedSpiritRealm)
     }
   }
 }

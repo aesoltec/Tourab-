@@ -26,6 +26,31 @@ enum class FigureNature(val label: String) {
   }
 }
 
+enum class FigureGender(val label: String) {
+  MALE("Mâle"),
+  FEMALE("Femelle");
+
+  companion object {
+    fun fromLabel(raw: String): FigureGender =
+      entries.firstOrNull {
+        it.label.equals(raw, ignoreCase = true) ||
+          it.name.equals(raw, ignoreCase = true) ||
+          raw.equals("Male", ignoreCase = true)
+      } ?: MALE
+  }
+}
+
+enum class FigureSpiritRealm(val label: String, val plainHint: String) {
+  HUMAINE("Humaine", "Somme paire (4, 6 ou 8 pts) — peut siéger en M15 (le Juge)."),
+  DJINN("Djinn", "Somme impaire (5 ou 7 pts) — monde invisible, ne siège jamais en M15.");
+
+  companion object {
+    fun fromLabel(raw: String): FigureSpiritRealm =
+      entries.firstOrNull { it.label.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }
+        ?: HUMAINE
+  }
+}
+
 enum class CastingMethod(val label: String) {
   SAND_TAP("Tracé sur sable"),
   QUICK_CAST("Tirage rapide"),
@@ -63,6 +88,8 @@ data class GeomancyFigure(
   val deepMeaning: String,
   val traditionalSacrifice: String,
   val houseRoles: Map<Int, String> = emptyMap(),
+  val gender: FigureGender = GeomanticFigure.defaultGenderFor(binaryCode),
+  val spiritRealm: FigureSpiritRealm = GeomanticFigure.defaultSpiritRealmFor(rows),
 )
 
 data class PassationLink(
@@ -91,6 +118,16 @@ data class MizanReport(
   val outgoingCount: Int,
   val fixedOrMobileCount: Int,
   val rhythmSummary: String,
+  val fixedCount: Int = 0,
+  val mobileCount: Int = 0,
+  val maleCount: Int = 0,
+  val femaleCount: Int = 0,
+  val humanCount: Int = 0,
+  val djinnCount: Int = 0,
+  val quartet1Points: Int = 24,
+  val quartet2Points: Int = 24,
+  val quartet3Points: Int = 24,
+  val quartet4Points: Int = 24,
 )
 
 data class WayOfPointTrace(

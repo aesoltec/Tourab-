@@ -11,7 +11,11 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.domain.FigureGender
 import com.example.domain.FigureNature
+import com.example.domain.FigureSpiritRealm
 import com.example.domain.GeomancyElement
 import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyHouse
@@ -45,6 +49,8 @@ data class FigureEntity(
   val keywordsJoined: String,
   val deepMeaning: String,
   val traditionalSacrifice: String,
+  val gender: String,
+  val spiritRealm: String,
 )
 
 @Entity(tableName = "geomancy_houses")
@@ -86,6 +92,12 @@ interface GeomancyDao {
   @Query("SELECT COUNT(*) FROM geomancy_figures")
   suspend fun countFigures(): Int
 
+  @Query("SELECT COUNT(*) FROM geomancy_figures WHERE element = 'Air'")
+  suspend fun countAirFigures(): Int
+
+  @Query("SELECT COUNT(*) FROM geomancy_figures WHERE gender = 'Mâle'")
+  suspend fun countMaleFigures(): Int
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertFigures(figures: List<FigureEntity>)
 
@@ -108,15 +120,53 @@ interface GeomancyDao {
 }
 
 @Database(
-  entities = [FigureEntity::class, HouseEntity::class, FigureHouseRoleEntity::class],
-  version = 1,
+  entities = [
+    FigureEntity::class,
+    HouseEntity::class,
+    FigureHouseRoleEntity::class,
+    SavedThemeEntity::class,
+  ],
+  version = 3,
   exportSchema = false,
 )
 abstract class GeomancyRoomDatabase : RoomDatabase() {
   abstract fun geomancyDao(): GeomancyDao
+  abstract fun savedThemeDao(): SavedThemeDao
 
   companion object {
     @Volatile private var INSTANCE: GeomancyRoomDatabase? = null
+
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS `saved_themes` (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            `title` TEXT NOT NULL,
+            `question` TEXT NOT NULL,
+            `questionHouse` INTEGER NOT NULL,
+            `taskinName` TEXT NOT NULL,
+            `castingMethod` TEXT NOT NULL,
+            `mothersBinaryJoined` TEXT NOT NULL,
+            `allHousesBinaryJoined` TEXT NOT NULL,
+            `judgeName` TEXT NOT NULL,
+            `sentenceName` TEXT NOT NULL,
+            `harmonyScore` INTEGER NOT NULL,
+            `verdictTitle` TEXT NOT NULL,
+            `compactSummary` TEXT NOT NULL,
+            `createdAtMillis` INTEGER NOT NULL
+          )
+          """.trimIndent()
+        )
+      }
+    }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `geomancy_figures` ADD COLUMN `gender` TEXT NOT NULL DEFAULT 'Mâle'")
+        db.execSQL("ALTER TABLE `geomancy_figures` ADD COLUMN `spiritRealm` TEXT NOT NULL DEFAULT 'Humaine'")
+      }
+    }
 
     fun getInstance(context: Context): GeomancyRoomDatabase {
       return INSTANCE ?: synchronized(this) {
@@ -124,7 +174,10 @@ abstract class GeomancyRoomDatabase : RoomDatabase() {
           context.applicationContext,
           GeomancyRoomDatabase::class.java,
           "geomancy_sahel_db",
-        ).build().also { INSTANCE = it }
+        )
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+          .build()
+          .also { INSTANCE = it }
       }
     }
   }
@@ -139,7 +192,7 @@ class GeomancyCatalogRepository(
 
   suspend fun ensureSeeded() {
     seedMutex.withLock {
-      if (dao.countFigures() >= 16) return
+      if (dao.countFigures() >= 16 && dao.countAirFigures() == 4 && dao.countMaleFigures() == 8) return
       withContext(Dispatchers.IO) {
         val rawJson = context.assets.open("geomancy_16_figures.json").bufferedReader().use { it.readText() }
         cachedJsonPreview = rawJson
@@ -195,6 +248,8 @@ class GeomancyCatalogRepository(
               keywordsJoined = keywordsList.joinToString("|"),
               deepMeaning = obj.getString("deepMeaning"),
               traditionalSacrifice = obj.getString("traditionalSacrifice"),
+              gender = if (obj.has("gender")) obj.getString("gender") else "Mâle",
+              spiritRealm = if (obj.has("spiritRealm")) obj.getString("spiritRealm") else "Humaine",
             )
           )
 
@@ -254,6 +309,8 @@ class GeomancyCatalogRepository(
       deepMeaning = deepMeaning,
       traditionalSacrifice = traditionalSacrifice,
       houseRoles = roles,
+      gender = FigureGender.fromLabel(gender),
+      spiritRealm = FigureSpiritRealm.fromLabel(spiritRealm),
     )
 
   private fun HouseEntity.toDomain(): GeomancyHouse =

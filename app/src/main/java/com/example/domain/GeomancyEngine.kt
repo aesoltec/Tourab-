@@ -18,15 +18,14 @@ object GeomancyEngine {
     return rows.joinToString("") { if (it == 1) "1" else "2" }
   }
 
+  private val themeCalculator = ThemeCalculator()
+
   /**
-   * Ancestral geomantic copulation (addition par parité):
-   * 1 + 1 -> 2 (pair), 2 + 2 -> 2 (pair), 1 + 2 -> 1 (impair), 2 + 1 -> 1 (impair)
+   * Addition traditionnelle deux à deux :
+   * 1 + 1 donne 2 (pair), 2 + 2 donne 2 (pair), 1 + 2 donne 1 (impair).
    */
   fun copulateRows(a: List<Int>, b: List<Int>): List<Int> =
-    (0..3).map { idx ->
-      val sum = a[idx] + b[idx]
-      if (sum % 2 == 0) 2 else 1
-    }
+    themeCalculator.combineRows(a, b)
 
   fun copulate(
     first: GeomancyFigure,
@@ -36,7 +35,7 @@ object GeomancyEngine {
     val rows = copulateRows(first.rows, second.rows)
     val code = binaryFromRows(rows)
     return figuresByBinary[code]
-      ?: error("Code binaire géomantique introuvable : $code")
+      ?: error("Figure géomantique introuvable : $code")
   }
 
   fun generateRandomMothers(figures: List<GeomancyFigure>): List<GeomancyFigure> {
@@ -54,48 +53,19 @@ object GeomancyEngine {
     figuresByBinary: Map<String, GeomancyFigure>,
   ): GeomancyChart {
     require(mothers.size == 4) { "4 figures Mères (M1 à M4) sont nécessaires." }
-    val m1 = mothers[0]
-    val m2 = mothers[1]
-    val m3 = mothers[2]
-    val m4 = mothers[3]
-
-    // Daughters (Filles M5..M8) by elemental transposition of M1..M4
-    val daughters = (0..3).map { rowIdx ->
-      val transposedRows = listOf(
-        m1.rows[rowIdx],
-        m2.rows[rowIdx],
-        m3.rows[rowIdx],
-        m4.rows[rowIdx],
-      )
-      figuresByBinary.getValue(binaryFromRows(transposedRows))
-    }
-
-    val m5 = daughters[0]
-    val m6 = daughters[1]
-    val m7 = daughters[2]
-    val m8 = daughters[3]
-
-    // Nieces (Nièces M9..M12)
-    val m9 = copulate(m1, m2, figuresByBinary)
-    val m10 = copulate(m3, m4, figuresByBinary)
-    val m11 = copulate(m5, m6, figuresByBinary)
-    val m12 = copulate(m7, m8, figuresByBinary)
-    val nieces = listOf(m9, m10, m11, m12)
-
-    // Witnesses (Témoins M13..M14)
-    val m13 = copulate(m9, m10, figuresByBinary)
-    val m14 = copulate(m11, m12, figuresByBinary)
-
-    // Judge (Juge M15) & Sentence / Parole de Dieu (M16)
-    val m15 = copulate(m13, m14, figuresByBinary)
-    val m16 = copulate(m15, m1, figuresByBinary)
-
-    val allHouses = mapOf(
-      1 to m1, 2 to m2, 3 to m3, 4 to m4,
-      5 to m5, 6 to m6, 7 to m7, 8 to m8,
-      9 to m9, 10 to m10, 11 to m11, 12 to m12,
-      13 to m13, 14 to m14, 15 to m15, 16 to m16,
+    val completeTheme = themeCalculator.calculateTheme(
+      mothers.map { GeomanticFigure.fromCatalogFigure(it) }
     )
+
+    val allHouses = completeTheme.houses.mapValues { (_, stdFig) ->
+      figuresByBinary.getValue(stdFig.binaryCode)
+    }
+    val daughters = (5..8).map { allHouses.getValue(it) }
+    val nieces = (9..12).map { allHouses.getValue(it) }
+    val m13 = allHouses.getValue(13)
+    val m14 = allHouses.getValue(14)
+    val m15 = allHouses.getValue(15)
+    val m16 = allHouses.getValue(16)
 
     val grouped = allHouses.entries.groupBy({ it.value.id }, { it.key })
     val passations = grouped.values
@@ -140,12 +110,23 @@ object GeomancyEngine {
     val figuresList = chart.housesFigures.values
     val incoming = figuresList.count { it.polarity.equals("Entrante", ignoreCase = true) }
     val outgoing = figuresList.count { it.polarity.equals("Sortante", ignoreCase = true) }
-    val fixedOrMobile = 16 - incoming - outgoing
+    val fixed = figuresList.count { it.polarity.equals("Fixe", ignoreCase = true) }
+    val mobile = figuresList.count { it.polarity.equals("Mobile", ignoreCase = true) }
+    val fixedOrMobile = fixed + mobile
+    val males = figuresList.count { it.gender == FigureGender.MALE }
+    val females = figuresList.count { it.gender == FigureGender.FEMALE }
+    val humans = figuresList.count { it.spiritRealm == FigureSpiritRealm.HUMAINE }
+    val djinns = figuresList.count { it.spiritRealm == FigureSpiritRealm.DJINN }
+
+    val q1 = (1..4).sumOf { chart.housesFigures[it]?.rows?.sum() ?: 0 }
+    val q2 = (5..8).sumOf { chart.housesFigures[it]?.rows?.sum() ?: 0 }
+    val q3 = (9..12).sumOf { chart.housesFigures[it]?.rows?.sum() ?: 0 }
+    val q4 = (13..16).sumOf { chart.housesFigures[it]?.rows?.sum() ?: 0 }
 
     val rhythm = when {
-      incoming > outgoing + 2 -> "Flux Entrant dominant ($incoming entrantes vs $outgoing sortantes) : les événements s'installent, s'enracinent et durent."
-      outgoing > incoming + 2 -> "Flux Sortant dominant ($outgoing sortantes vs $incoming entrantes) : situation vive, rapide, mais exigeant de retenir ses acquis."
-      else -> "Équilibre dynamique ($incoming entrantes, $outgoing sortantes, $fixedOrMobile fixes/mobiles) : alternance saine d'action et de stabilité."
+      incoming > outgoing + 2 -> "Flux Entrant dominant ($incoming entrantes vs $outgoing sortantes, $fixed fixes, $mobile mobiles) : les événements s'installent, s'enracinent et durent."
+      outgoing > incoming + 2 -> "Flux Sortant dominant ($outgoing sortantes vs $incoming entrantes, $fixed fixes, $mobile mobiles) : situation vive, rapide, mais exigeant de retenir ses acquis."
+      else -> "Équilibre dynamique ($incoming entrantes, $outgoing sortantes, $fixed fixes, $mobile mobiles) : alternance saine d'action et de stabilité."
     }
     return MizanReport(
       totalMothersPoints = mothersPoints,
@@ -155,6 +136,16 @@ object GeomancyEngine {
       outgoingCount = outgoing,
       fixedOrMobileCount = fixedOrMobile,
       rhythmSummary = rhythm,
+      fixedCount = fixed,
+      mobileCount = mobile,
+      maleCount = males,
+      femaleCount = females,
+      humanCount = humans,
+      djinnCount = djinns,
+      quartet1Points = q1,
+      quartet2Points = q2,
+      quartet3Points = q3,
+      quartet4Points = q4,
     )
   }
 
@@ -190,7 +181,7 @@ object GeomancyEngine {
     path += "Origine M$parentHouse (${parentFig.traditionalName})"
 
     val explanation =
-      "En remontant l'impulsion impaire depuis le Juge (${judge.traditionalName}), la Voie du Point traverse M$witnessHouse → M$nieceHouse jusqu'à la maison racine M$parentHouse (${parentFig.traditionalName}). C'est le secteur M$parentHouse qui déclenche véritablement l'issue annoncée."
+      "En remontant les points impairs depuis le Juge (${judge.traditionalName}), on passe par le Témoin M$witnessHouse puis la Nièce M$nieceHouse pour arriver à la maison de départ M$parentHouse (${parentFig.traditionalName}). C'est ce domaine (M$parentHouse) qui met la situation en mouvement."
 
     return WayOfPointTrace(
       sourceMotherHouse = parentHouse,
@@ -224,14 +215,14 @@ object GeomancyEngine {
     }
     val isTruthful = matchingHouses.isNotEmpty()
     val summary = buildString {
-      append("Témoin de Véracité ((M3⊕M5) ⊕ (M11⊕M15)) = ${witness.traditionalName} (${witness.binaryCode}). ")
+      append("Figure de vérification = ${witness.traditionalName} (${witness.binaryCode}). ")
       if (isTruthful) {
-        append("Présent en ${matchingHouses.joinToString(", ") { "M$it" }} : thème véridique et cohérent (Sadiq). ")
+        append("Elle apparaît déjà en ${matchingHouses.joinToString(", ") { "M$it" }} : le tirage est clair et fiable (Sadiq). ")
       } else {
-        append("Absent des 16 maisons : le thème invite à préciser l'intention ou à approfondir le Batin (Thème Caché). ")
+        append("Elle n'apparaît pas dans les 16 maisons : prenez le temps de préciser votre question ou consultez la Face Cachée. ")
       }
       if (allFixedOrOutgoingMothers) {
-        append("Note d'Al-Fulak al-Mashhun : toutes les Mères étant Fixes/Sortantes, veillez à clarifier tout doute intérieur (Idtirab al-Niyyah).")
+        append("Selon Al-Fulak al-Mashhun, comme les 4 Mères sont toutes Fixes ou Sortantes, gardez l'esprit calme et sans hésitation.")
       }
     }
     return SidqAlRamlReport(
@@ -280,8 +271,8 @@ object GeomancyEngine {
     val ma = extract(listOf(3, 7, 11, 15), 2)
     val turab = extract(listOf(4, 8, 12, 16), 3)
     val summary =
-      "Nar al-Nar (Feu pur : ${nar.traditionalName}) • Hawa al-Hawa (Air pur : ${hawa.traditionalName}) • " +
-        "Ma' al-Ma' (Eau pure : ${ma.traditionalName}) • Turab al-Turab (Terre pure : ${turab.traditionalName})."
+      "Feu pur : ${nar.traditionalName} • Air pur : ${hawa.traditionalName} • " +
+        "Eau pure : ${ma.traditionalName} • Terre pure : ${turab.traditionalName}."
     return FourEssencesReport(
       narAlNar = nar,
       hawaAlHawa = hawa,
@@ -313,11 +304,11 @@ object GeomancyEngine {
       .joinToString(", ") { "M${it.key} caché → ${it.value.traditionalName}" }
     val m15Batin = batinMap.getValue(15)
     val summary = buildString {
-      append("Le Juge caché (Batin M15 = ${m15Batin.traditionalName}, ${m15Batin.nature.label}) révèle le mobile intérieur du destin. ")
+      append("Dans la Face Cachée, le Juge est ${m15Batin.traditionalName} (${m15Batin.nature.label}) : il montre ce qui agit en secret. ")
       if (newlyRevealed.isNotEmpty()) {
-        append("Figures invisibles révélées hors de l'écu extérieur : $newlyRevealed.")
+        append("Nouvelles figures révélées en profondeur : $newlyRevealed.")
       } else {
-        append("Toutes les figures du Batin confirment celles de l'écu extérieur.")
+        append("La Face Cachée confirme pleinement ce qui est visible sur le thème.")
       }
     }
     return batinMap to summary
@@ -448,7 +439,7 @@ object GeomancyEngine {
       "Dans la maison ciblée ($houseTitle — ${houseInfo?.domain ?: ""}), ${mq.traditionalName} indique : $mqRole$restingMqNote"
 
     val unionM1MqNote =
-      "La copulation directe M1 (${m1.traditionalName}) ⊕ M$targetHouse (${mq.traditionalName}) engendre ${unionM1Mq.traditionalName} (${unionM1Mq.element.label}, ${unionM1Mq.nature.label}) : ${unionM1Mq.keywords.joinToString(", ").lowercase()}."
+      "En unissant votre maison (M1 : ${m1.traditionalName}) à votre question (M$targetHouse : ${mq.traditionalName}), on obtient ${unionM1Mq.traditionalName} (${unionM1Mq.element.label}, ${unionM1Mq.nature.label}) : ${unionM1Mq.keywords.joinToString(", ").lowercase()}."
 
     val aspectAndAffinityNote =
       "$aspectTitle — $aspectDesc\n• $affinityTitle : $affinityDesc"

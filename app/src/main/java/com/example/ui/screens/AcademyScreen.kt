@@ -90,6 +90,8 @@ fun AcademyScreen(
   }
   var activeQuizRank by remember { mutableStateOf<AcademicRank?>(null) }
   var showCopulationLab by remember { mutableStateOf(false) }
+  var showSymbolicLessons by remember { mutableStateOf(true) }
+  var showShaklaCourse by remember { mutableStateOf(true) }
 
   val byBinary = remember(figures) { figures.associateBy { it.binaryCode } }
   val rankModules = remember(selectedRank) { AcademyCurriculum.modulesForRank(selectedRank) }
@@ -106,9 +108,31 @@ fun AcademyScreen(
       AcademyHeroHeader(
         progress = progress,
         unlockedRank = AcademicRank.fromIndex(unlockedRankIndex),
+        showSymbolicLessons = showSymbolicLessons,
+        showShaklaCourse = showShaklaCourse,
         onOpenStudio = onOpenStudio,
         onToggleCopulationLab = { showCopulationLab = !showCopulationLab },
+        onToggleSymbolicLessons = { showSymbolicLessons = !showSymbolicLessons },
+        onToggleShaklaCourse = { showShaklaCourse = !showShaklaCourse },
       )
+    }
+
+    if (showShaklaCourse && figures.isNotEmpty()) {
+      item {
+        ShaklaLessonsCard(
+          figures = figures,
+          byBinary = byBinary,
+        )
+      }
+    }
+
+    if (showSymbolicLessons && figures.isNotEmpty()) {
+      item {
+        InteractiveSymbolicFiguresCard(
+          figures = figures,
+          unlockedRankIndex = unlockedRankIndex,
+        )
+      }
     }
 
     if (showCopulationLab && figures.size == 16) {
@@ -232,8 +256,12 @@ fun AcademyScreen(
 private fun AcademyHeroHeader(
   progress: UserProgressDoc,
   unlockedRank: AcademicRank,
+  showSymbolicLessons: Boolean,
+  showShaklaCourse: Boolean,
   onOpenStudio: () -> Unit,
   onToggleCopulationLab: () -> Unit,
+  onToggleSymbolicLessons: () -> Unit,
+  onToggleShaklaCourse: () -> Unit,
 ) {
   val totalModules = AcademyCurriculum.modules.size.coerceAtLeast(1)
   val completed = progress.completedModuleIds.size
@@ -332,8 +360,42 @@ private fun AcademyHeroHeader(
               modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Labo Copulation")
+            Text("Atelier d'Addition")
           }
+        }
+        OutlinedButton(
+          onClick = onToggleShaklaCourse,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("toggle_shakla_course_button"),
+        ) {
+          Icon(
+            imageVector = if (showShaklaCourse) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text(
+            if (showShaklaCourse) "Masquer les Notions & Cours de Shakla"
+            else "Afficher les Notions & Cours de Shakla"
+          )
+        }
+        OutlinedButton(
+          onClick = onToggleSymbolicLessons,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("toggle_symbolic_lessons_button"),
+        ) {
+          Icon(
+            imageVector = if (showSymbolicLessons) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text(
+            if (showSymbolicLessons) "Masquer les Leçons des 16 Figures"
+            else "Afficher les Leçons des 16 Figures (Débutant → Maître)"
+          )
         }
       }
     }
@@ -365,11 +427,11 @@ private fun CopulationLabCard(
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Text(
-        text = "Laboratoire Interactif : Algèbre de Copulation",
+        text = "Atelier Pratique : Additionner deux figures",
         style = MaterialTheme.typography.titleMedium,
       )
       Text(
-        text = "Additionnez deux figures ligne par ligne (1+1=2, 2+2=2, 1+2=1) pour voir comment naissent les Nièces, Témoins et le Juge.",
+        text = "Additionnez deux figures étage par étage (1+1=2, 2+2=2, 1+2=1) pour voir comment naissent les Nièces, les Témoins et le Juge.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -460,7 +522,7 @@ private fun CopulationLabCard(
       ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(
-            text = "Chimie Élémentaire : $affinityTitle",
+            text = "Entente des Éléments : $affinityTitle",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
           )
@@ -470,7 +532,7 @@ private fun CopulationLabCard(
 
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-          text = "Calculateur de Regard (Aspect M1 ↔ M$aspectHouse) : $aspectTitle",
+          text = "Relation entre Maisons (M1 ↔ M$aspectHouse) : $aspectTitle",
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.secondary,
         )

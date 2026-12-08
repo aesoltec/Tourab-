@@ -16,43 +16,27 @@ import org.junit.Test
 class GeomancyEngineTest {
 
   private fun buildAll16Figures(): List<GeomancyFigure> {
-    val codes = listOf(
-      "1121" to "Youssouf",
-      "1222" to "Adama",
-      "2111" to "Malejou",
-      "2212" to "Albayada",
-      "1111" to "Tariki",
-      "1212" to "Ngansa",
-      "2122" to "Lomara",
-      "2221" to "Mankoussi",
-      "1122" to "Kalalaw",
-      "1221" to "Mansa Solomani",
-      "2112" to "Badra Aliou",
-      "2211" to "Nounkoro",
-      "1112" to "Loussine",
-      "1211" to "Tontigui",
-      "2121" to "Mori Zoumana",
-      "2222" to "Moussa",
-    )
-    return codes.mapIndexed { idx, (code, name) ->
+    return com.example.domain.GeomanticFigure.standardSixteen.map { std ->
       GeomancyFigure(
-        id = idx + 1,
-        restingHouse = idx + 1,
-        traditionalName = name,
-        bamanankanAliases = name,
-        classicalName = name,
-        binaryCode = code,
-        rows = code.map { if (it == '1') 1 else 2 },
-        element = GeomancyElement.entries[idx % 4],
-        polarity = if (idx % 2 == 0) "Entrante" else "Sortante",
+        id = std.id,
+        restingHouse = std.restingHouse,
+        traditionalName = std.traditionalName,
+        bamanankanAliases = std.traditionalName,
+        classicalName = std.classicalName,
+        binaryCode = std.binaryCode,
+        rows = std.rows,
+        element = std.element,
+        polarity = std.nature.label,
         nature = FigureNature.FAVORABLE,
         direction = "Est",
         planet = "Soleil",
         symbolColor = "Or",
         keywords = listOf("Test"),
-        deepMeaning = "Signification $name",
-        traditionalSacrifice = "Saraka $name",
-        houseRoles = (1..12).associateWith { h -> "Rôle $name en M$h" },
+        deepMeaning = "Signification ${std.traditionalName}",
+        traditionalSacrifice = "Saraka ${std.traditionalName}",
+        houseRoles = (1..12).associateWith { h -> "Rôle ${std.traditionalName} en M$h" },
+        gender = std.gender,
+        spiritRealm = std.spiritRealm,
       )
     }
   }
@@ -167,5 +151,250 @@ class GeomancyEngineTest {
     assertTrue(fireAirTitle.startsWith("Amitié"))
     val (fireWaterTitle, _) = TaskinAnalyzer.elementalRelationship(GeomancyElement.FEU, GeomancyElement.EAU)
     assertTrue(fireWaterTitle.startsWith("Inimitié"))
+  }
+
+  @Test
+  fun geomanticFigureDefinesAll16FiguresWithElementsAndStandardNatures() {
+    val all16 = com.example.domain.GeomanticFigure.standardSixteen
+    assertEquals(16, all16.size)
+    assertEquals(16, all16.map { it.binaryCode }.toSet().size)
+    assertTrue(all16.any { it.nature == com.example.domain.GeomanticNature.FIXE })
+    assertTrue(all16.any { it.nature == com.example.domain.GeomanticNature.MOBILE })
+    assertTrue(all16.any { it.nature == com.example.domain.GeomanticNature.ENTRANT })
+    assertTrue(all16.any { it.nature == com.example.domain.GeomanticNature.SORTANT })
+    assertEquals(GeomancyElement.entries.toSet(), all16.map { it.element }.toSet())
+  }
+
+  @Test
+  fun themeCalculatorDerives12FiguresFrom4MothersForComplete16Houses() {
+    val calculator = com.example.domain.ThemeCalculator()
+    val mothers = listOf("1121", "1222", "2111", "2212").map {
+      com.example.domain.GeomanticFigure.fromBinaryCode(it)
+    }
+    val theme = calculator.calculateTheme(mothers)
+    assertEquals(4, theme.mothers.size)
+    assertEquals(4, theme.daughters.size)
+    assertEquals(4, theme.nieces.size)
+    assertEquals(12, theme.derivedFigures.size)
+    assertEquals(16, theme.houses.size)
+    // Verify M5 (1st daughter) takes first rows of mothers: 1,1,2,2 -> 1122 (Kalalaw)
+    assertEquals("1122", theme.houses.getValue(5).binaryCode)
+    // Verify Judge M15 always has even dot count
+    assertEquals(0, theme.judge.rows.sum() % 2)
+    // Verify M16 = M15 ⊕ M1
+    assertEquals(
+      calculator.combineFigures(theme.judge, theme.mothers.first()).binaryCode,
+      theme.sentence.binaryCode,
+    )
+  }
+
+  @Test
+  fun taskinElementsReflectBazdahQuartetsBamanankanCycleAndBuroojSigns() {
+    // Bazdah Élémentaire (Taskin 5) : M1-4 Feu, M5-8 Air (incl. Tontigui 1211), M9-12 Eau, M13-16 Terre
+    assertEquals(GeomancyElement.FEU, TaskinAnalyzer.positionElementForTaskin(TaskinType.BAZDAH_DAIRAH, 1))
+    assertEquals(GeomancyElement.AIR, TaskinAnalyzer.positionElementForTaskin(TaskinType.BAZDAH_DAIRAH, 8))
+    assertEquals(GeomancyElement.EAU, TaskinAnalyzer.positionElementForTaskin(TaskinType.BAZDAH_DAIRAH, 12))
+    assertEquals(GeomancyElement.TERRE, TaskinAnalyzer.positionElementForTaskin(TaskinType.BAZDAH_DAIRAH, 13))
+
+    val (tontiguiBazdahElem, _) = TaskinAnalyzer.figureElementInTaskin(
+      TaskinType.BAZDAH_DAIRAH,
+      "1211",
+      GeomancyElement.AIR,
+    )
+    assertEquals(GeomancyElement.AIR, tontiguiBazdahElem)
+
+    // Bamanankan (Taskin 1) : positions cycle 1-2-3-4 (Feu, Air, Eau, Terre) while figure retains traditional element
+    assertEquals(GeomancyElement.FEU, TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, 1))
+    assertEquals(GeomancyElement.AIR, TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, 2))
+    assertEquals(GeomancyElement.EAU, TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, 3))
+    assertEquals(GeomancyElement.TERRE, TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, 4))
+    val (tontiguiTradElem, tontiguiNote) = TaskinAnalyzer.figureElementInTaskin(
+      TaskinType.WEST_AFRICAN_BAMANANKAN,
+      "1211",
+      GeomancyElement.AIR,
+    )
+    assertEquals(GeomancyElement.AIR, tontiguiTradElem)
+    assertTrue(tontiguiNote.contains("M14"))
+
+    // Al-Burooj (Taskin 11) : M1 Feu, M2 Air, M3 Eau, M4 Terre
+    assertEquals(GeomancyElement.FEU, TaskinAnalyzer.figureElementInTaskin(TaskinType.AL_BUROOJ_ZODIAC, "1121", GeomancyElement.FEU).first)
+    assertEquals(GeomancyElement.AIR, TaskinAnalyzer.figureElementInTaskin(TaskinType.AL_BUROOJ_ZODIAC, "1211", GeomancyElement.AIR).first)
+    assertEquals(GeomancyElement.EAU, TaskinAnalyzer.figureElementInTaskin(TaskinType.AL_BUROOJ_ZODIAC, "2112", GeomancyElement.AIR).first)
+    assertEquals(GeomancyElement.TERRE, TaskinAnalyzer.figureElementInTaskin(TaskinType.AL_BUROOJ_ZODIAC, "2212", GeomancyElement.EAU).first)
+  }
+
+  @Test
+  fun shaklaGuideCoversAll16FiguresManuscriptPartitionsTransformsAndCurriculum() {
+    val all16 = com.example.domain.GeomanticFigure.standardSixteen
+    val profiles = all16.map { com.example.domain.ShaklaGuide.analyze(it.rows) }
+
+    // 7 Silencieuses (Samita) and 9 Parlantes (Natiqa)
+    assertEquals(7, profiles.count { it.voice == com.example.domain.ShaklaVoice.SILENCIEUSE })
+    assertEquals(9, profiles.count { it.voice == com.example.domain.ShaklaVoice.PARLANTE })
+
+    // 7 Pleines & liées and 9 Vides & déliées
+    assertEquals(7, profiles.count { it.container == com.example.domain.ShaklaContainer.PLEINE })
+    assertEquals(9, profiles.count { it.container == com.example.domain.ShaklaContainer.VIDE })
+
+    // 4 Symmetric figures (1111, 1221, 2112, 2222)
+    assertEquals(setOf("1111", "1221", "2112", "2222"), profiles.filter { it.isSymmetric }.map { it.standardFigure.binaryCode }.toSet())
+
+    // Binomial weights: C(4,0)=1 at 4 pts, C(4,1)=4 at 5 pts, C(4,2)=6 at 6 pts, C(4,3)=4 at 7 pts, C(4,4)=1 at 8 pts
+    assertEquals(1, profiles.count { it.dotCount == 4 })
+    assertEquals(4, profiles.count { it.dotCount == 5 })
+    assertEquals(6, profiles.count { it.dotCount == 6 })
+    assertEquals(4, profiles.count { it.dotCount == 7 })
+    assertEquals(1, profiles.count { it.dotCount == 8 })
+
+    // Temperament groups
+    assertEquals("Ouverte et active", com.example.domain.ShaklaGuide.analyzeBinary("1121").temperamentTitle)
+    assertEquals("Éclairée et posée", com.example.domain.ShaklaGuide.analyzeBinary("1222").temperamentTitle)
+    assertEquals("Intérieure et agitée", com.example.domain.ShaklaGuide.analyzeBinary("2111").temperamentTitle)
+    assertEquals("Fermée et calme", com.example.domain.ShaklaGuide.analyzeBinary("2212").temperamentTitle)
+
+    // Transforms on Tariki (1111) and mirror/opposite on Adama (1222)
+    val tariki = com.example.domain.ShaklaGuide.analyzeBinary("1111")
+    assertEquals("2111", tariki.nazarBinary)
+    assertEquals("1211", tariki.nutqBinary)
+    assertEquals("1121", tariki.ittisalBinary)
+    assertEquals("1112", tariki.infisalBinary)
+    assertEquals("2222", tariki.oppositeBinary)
+
+    val adama = com.example.domain.ShaklaGuide.analyzeBinary("1222")
+    assertEquals("2221", adama.mirrorBinary)
+    assertEquals("2111", adama.oppositeBinary)
+
+    // Foundations, chart influence rules & all 16 Shaklas
+    assertEquals(16, com.example.domain.ShaklaGuide.TOTAL_SHAKLAS)
+    assertEquals(7, com.example.domain.ShaklaGuide.foundationSections.size)
+    assertTrue(com.example.domain.ShaklaGuide.foundationSections.all { it.shortAnswer.isNotBlank() && it.details.isNotEmpty() })
+    assertEquals(6, com.example.domain.ShaklaGuide.chartInfluenceRules.size)
+    assertTrue(com.example.domain.ShaklaGuide.chartInfluenceRules.all { it.rule.isNotBlank() && it.concreteExample.isNotBlank() })
+    val catalogProfiles = com.example.domain.ShaklaGuide.allSixteenProfiles()
+    assertEquals(16, catalogProfiles.size)
+    assertTrue(catalogProfiles.all { it.chartInfluenceSummary.isNotBlank() && it.recommendedTaskinUse.isNotBlank() })
+
+    // Curriculum & Quiz
+    assertEquals(8, com.example.domain.ShaklaGuide.chapters.size)
+    assertTrue(com.example.domain.ShaklaGuide.chapters.all { it.keyTakeaways.isNotEmpty() && it.exampleBinary.length == 4 })
+    assertEquals(8, com.example.domain.ShaklaGuide.quizQuestions.size)
+    assertTrue(com.example.domain.ShaklaGuide.quizQuestions.all { it.correctIndex in it.options.indices })
+  }
+
+  @Test
+  fun elementFilterReturnsAll16WhenNullAndExactPartitionsPerElement() {
+    val all16Figures = com.example.domain.GeomanticFigure.standardSixteen.map { std ->
+      com.example.domain.GeomancyFigure(
+        id = std.id,
+        restingHouse = std.restingHouse,
+        traditionalName = std.traditionalName,
+        bamanankanAliases = std.traditionalName,
+        classicalName = std.classicalName,
+        binaryCode = std.binaryCode,
+        rows = std.rows,
+        element = std.element,
+        polarity = std.nature.label,
+        nature = FigureNature.FAVORABLE,
+        direction = "Est",
+        planet = "Soleil",
+        symbolColor = "Or",
+        keywords = listOf("Test"),
+        deepMeaning = "Signification ${std.traditionalName}",
+        traditionalSacrifice = "Saraka ${std.traditionalName}",
+      )
+    }
+
+    assertEquals(16, TaskinAnalyzer.filterFiguresByElement(all16Figures, TaskinType.WEST_AFRICAN_BAMANANKAN, null).size)
+
+    // In Bazdah 360°, each element contains exactly 4 figures
+    GeomancyElement.entries.forEach { elem ->
+      assertEquals(
+        "Bazdah 360° should yield 4 figures for ${elem.label}",
+        4,
+        TaskinAnalyzer.filterFiguresByElement(all16Figures, TaskinType.BAZDAH_DAIRAH, elem).size,
+      )
+    }
+
+    // In standard West African Bamanankan, total across the 4 elements equals 16
+    val totalStandardFiltered = GeomancyElement.entries.sumOf { elem ->
+      TaskinAnalyzer.filterFiguresByElement(all16Figures, TaskinType.WEST_AFRICAN_BAMANANKAN, elem).size
+    }
+    assertEquals(16, totalStandardFiltered)
+  }
+
+  @Test
+  fun canonicalBalancedPartitionsMatchSacredTradition() {
+    val all16 = com.example.domain.GeomanticFigure.standardSixteen
+    assertEquals(16, all16.size)
+
+    // 1. Exact 4 Figures per Element (4 × 4 = 16)
+    assertEquals(4, all16.count { it.element == GeomancyElement.FEU })
+    assertEquals(4, all16.count { it.element == GeomancyElement.AIR })
+    assertEquals(4, all16.count { it.element == GeomancyElement.EAU })
+    assertEquals(4, all16.count { it.element == GeomancyElement.TERRE })
+
+    assertEquals(setOf("1121", "1212", "1122", "1112"), all16.filter { it.element == GeomancyElement.FEU }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("1222", "2112", "1211", "2121"), all16.filter { it.element == GeomancyElement.AIR }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("2212", "1111", "2122", "2222"), all16.filter { it.element == GeomancyElement.EAU }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("2111", "2221", "1221", "2211"), all16.filter { it.element == GeomancyElement.TERRE }.map { it.binaryCode }.toSet())
+
+    // 2. Exact 4 Figures per Nature (4 × 4 = 16)
+    assertEquals(4, all16.count { it.nature == com.example.domain.GeomanticNature.MOBILE })
+    assertEquals(4, all16.count { it.nature == com.example.domain.GeomanticNature.FIXE })
+    assertEquals(4, all16.count { it.nature == com.example.domain.GeomanticNature.ENTRANT })
+    assertEquals(4, all16.count { it.nature == com.example.domain.GeomanticNature.SORTANT })
+
+    assertEquals(setOf("1121", "1111", "1221", "1211"), all16.filter { it.nature == com.example.domain.GeomanticNature.MOBILE }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("2212", "2122", "2112", "2222"), all16.filter { it.nature == com.example.domain.GeomanticNature.FIXE }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("2111", "2221", "2211", "2121"), all16.filter { it.nature == com.example.domain.GeomanticNature.ENTRANT }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("1222", "1212", "1122", "1112"), all16.filter { it.nature == com.example.domain.GeomanticNature.SORTANT }.map { it.binaryCode }.toSet())
+
+    // 3. Exact 4 Maisons per Element (4 × 4 = 16)
+    assertEquals(listOf(1, 5, 9, 13), (1..16).filter { TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, it) == GeomancyElement.FEU })
+    assertEquals(listOf(2, 6, 10, 14), (1..16).filter { TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, it) == GeomancyElement.AIR })
+    assertEquals(listOf(3, 7, 11, 15), (1..16).filter { TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, it) == GeomancyElement.EAU })
+    assertEquals(listOf(4, 8, 12, 16), (1..16).filter { TaskinAnalyzer.positionElementForTaskin(TaskinType.WEST_AFRICAN_BAMANANKAN, it) == GeomancyElement.TERRE })
+
+    // 4. Exact 8 Mâles (1xxx) & 8 Femelles (2xxx)
+    assertEquals(8, all16.count { it.gender == com.example.domain.FigureGender.MALE })
+    assertEquals(8, all16.count { it.gender == com.example.domain.FigureGender.FEMALE })
+    assertEquals(
+      setOf("1121", "1222", "1111", "1212", "1122", "1221", "1112", "1211"),
+      all16.filter { it.gender == com.example.domain.FigureGender.MALE }.map { it.binaryCode }.toSet(),
+    )
+    assertEquals(
+      setOf("2111", "2212", "2122", "2221", "2112", "2211", "2121", "2222"),
+      all16.filter { it.gender == com.example.domain.FigureGender.FEMALE }.map { it.binaryCode }.toSet(),
+    )
+    all16.forEach { fig ->
+      val expectedGender = if (fig.binaryCode.startsWith("1")) com.example.domain.FigureGender.MALE else com.example.domain.FigureGender.FEMALE
+      assertEquals("Gender for ${fig.binaryCode}", expectedGender, fig.gender)
+    }
+
+    // 5. Exact 8 Humaines (somme paire : 4, 6, 8 pts) & 8 Djinns (somme impaire : 5, 7 pts)
+    assertEquals(8, all16.count { it.spiritRealm == com.example.domain.FigureSpiritRealm.HUMAINE })
+    assertEquals(8, all16.count { it.spiritRealm == com.example.domain.FigureSpiritRealm.DJINN })
+    assertEquals(setOf("1121", "2111", "1211", "1112"), all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.DJINN && it.rows.sum() == 5 }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("1222", "2212", "2122", "2221"), all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.DJINN && it.rows.sum() == 7 }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("1111"), all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.HUMAINE && it.rows.sum() == 4 }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("1212", "1122", "1221", "2112", "2211", "2121"), all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.HUMAINE && it.rows.sum() == 6 }.map { it.binaryCode }.toSet())
+    assertEquals(setOf("2222"), all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.HUMAINE && it.rows.sum() == 8 }.map { it.binaryCode }.toSet())
+
+    all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.HUMAINE }.forEach { fig ->
+      assertEquals("Humaine figure ${fig.binaryCode} must have even dot count", 0, fig.rows.sum() % 2)
+    }
+    all16.filter { it.spiritRealm == com.example.domain.FigureSpiritRealm.DJINN }.forEach { fig ->
+      assertEquals("Djinn figure ${fig.binaryCode} must have odd dot count", 1, fig.rows.sum() % 2)
+    }
+
+    // 6. Mizan report tracks these counts properly
+    val figures = buildAll16Figures()
+    val byBinary = figures.associateBy { it.binaryCode }
+    val mothers = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+    val mizan = GeomancyEngine.computeMizan(chart)
+    assertEquals(16, chart.housesFigures.size)
+    assertEquals(16, mizan.maleCount + mizan.femaleCount)
+    assertEquals(16, mizan.humanCount + mizan.djinnCount)
   }
 }
