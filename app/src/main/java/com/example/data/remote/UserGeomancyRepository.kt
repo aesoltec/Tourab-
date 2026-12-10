@@ -242,6 +242,8 @@ class UserGeomancyRepository(
     chart: GeomancyChart,
     interpretation: GeomancyInterpretation,
     castingMethod: CastingMethod,
+    customTitle: String = "",
+    interpretationNotes: String = "",
   ): Result<Unit> {
     var docPath = "users/$userId/readings"
     return try {
@@ -251,20 +253,27 @@ class UserGeomancyRepository(
       docPath = docRef.path
 
       val safeQuestion = interpretation.question.trim().take(240).ifBlank { "Consultation générale" }
+      val safeTitle = customTitle.trim().take(100).ifBlank { safeQuestion.take(100) }
+      val safeNotes = interpretationNotes.trim().take(4000)
       val safeHouse = interpretation.questionHouse.coerceIn(1, 12).toLong()
       val mothers = chart.mothers.map { it.binaryCode }
-      require(mothers.size == 4) { "4 figures Mères requises." }
+      val all16 = (1..16).mapNotNull { chart.housesFigures[it]?.binaryCode }
+      require(mothers.size == 4 && all16.size == 16) { "16 maisons requises." }
 
       val payload = mapOf(
         "userId" to uid,
+        "title" to safeTitle,
         "question" to safeQuestion,
         "questionHouse" to safeHouse,
+        "taskinName" to interpretation.taskinUsed.name.take(64),
         "castingMethod" to castingMethod.name,
         "mothersBinary" to mothers,
+        "allHousesBinary" to all16,
         "judgeName" to chart.judge.traditionalName.take(64),
         "sentenceName" to chart.sentence.traditionalName.take(64),
         "harmonyScore" to interpretation.harmonyScore.coerceIn(0, 100).toLong(),
         "summaryVerdict" to interpretation.compactSummary.take(3000),
+        "interpretationNotes" to safeNotes,
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp(),
       )
@@ -274,6 +283,39 @@ class UserGeomancyRepository(
       throw e
     } catch (e: Exception) {
       handleFirestoreError(e, OperationType.CREATE, docPath)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun updateReadingNotes(
+    userId: String,
+    readingId: String,
+    title: String,
+    question: String,
+    interpretationNotes: String,
+  ): Result<Unit> {
+    val docPath = "users/$userId/readings/$readingId"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId)
+      require(readingId.isNotBlank())
+      val safeQuestion = question.trim().take(240).ifBlank { "Consultation générale" }
+      val safeTitle = title.trim().take(100).ifBlank { safeQuestion.take(100) }
+      val safeNotes = interpretationNotes.trim().take(4000)
+      db.collection("users").document(uid).collection("readings").document(readingId)
+        .update(
+          mapOf(
+            "title" to safeTitle,
+            "question" to safeQuestion,
+            "interpretationNotes" to safeNotes,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          )
+        ).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, docPath)
       Result.failure(e)
     }
   }

@@ -55,6 +55,10 @@ class SavedThemesRoomAndPdfTest {
       items.value = items.value.map { if (it.id == id) it.copy(title = newTitle) else it }
     }
 
+    override suspend fun updateNotes(id: Long, notes: String) {
+      items.value = items.value.map { if (it.id == id) it.copy(interpretationNotes = notes) else it }
+    }
+
     override suspend fun deleteById(id: Long) {
       items.value = items.value.filterNot { it.id == id }
     }
@@ -115,6 +119,7 @@ class SavedThemesRoomAndPdfTest {
       chart = chart,
       interpretation = interp,
       method = CastingMethod.MANUAL,
+      interpretationNotes = "M2 favorable, offrande de lait frais conseillée.",
     )
     assertTrue(id > 0L)
 
@@ -126,14 +131,17 @@ class SavedThemesRoomAndPdfTest {
     assertEquals(16, saved.allHousesBinaryList().size)
     assertEquals(2, saved.questionHouse)
     assertEquals(TaskinType.WEST_AFRICAN_BAMANANKAN.name, saved.taskinName)
+    assertEquals("M2 favorable, offrande de lait frais conseillée.", saved.interpretationNotes)
 
     val searchHit = repository.searchThemes("Boutique").first()
     assertEquals(1, searchHit.size)
     assertTrue(repository.searchThemes("Inexistant").first().isEmpty())
 
     repository.renameTheme(saved.id, "Boutique Janvier")
-    val renamed = repository.allThemes.first().first()
-    assertEquals("Boutique Janvier", renamed.title)
+    repository.updateNotes(saved.id, "Résultat confirmé après 7 jours.")
+    val updated = repository.allThemes.first().first()
+    assertEquals("Boutique Janvier", updated.title)
+    assertEquals("Résultat confirmé après 7 jours.", updated.interpretationNotes)
 
     repository.deleteTheme(saved.id)
     assertTrue(repository.allThemes.first().isEmpty())
@@ -150,5 +158,42 @@ class SavedThemesRoomAndPdfTest {
 
     assertEquals(2, GeomancyRoomDatabase.MIGRATION_2_3.startVersion)
     assertEquals(3, GeomancyRoomDatabase.MIGRATION_2_3.endVersion)
+
+    assertEquals(3, GeomancyRoomDatabase.MIGRATION_3_4.startVersion)
+    assertEquals(4, GeomancyRoomDatabase.MIGRATION_3_4.endVersion)
+
+    val figures = buildCatalogFigures()
+    val houses = buildCatalogHouses().values.toList()
+    val cloudDoc = com.example.data.remote.SavedReadingDoc(
+      id = "cloud_1",
+      title = "Consultation Cloud",
+      question = "Projet d'alliance ?",
+      questionHouse = 7L,
+      taskinName = TaskinType.WEST_AFRICAN_BAMANANKAN.name,
+      mothersBinary = listOf("1121", "1222", "2111", "2212"),
+    )
+    val rebuilt = com.example.data.local.buildThemePairFromCloudReading(cloudDoc, figures, houses)
+    assertTrue(rebuilt != null)
+    assertEquals(16, rebuilt?.first?.housesFigures?.size)
+    assertEquals(7, rebuilt?.second?.questionHouse)
+
+    val (chart, interp) = rebuilt!!
+    val summaryLines = com.example.data.local.GeomancyPdfReportData.buildPageOneSummaryLines(chart, interp)
+    assertEquals(4, summaryLines.size)
+
+    val houseRows = com.example.data.local.GeomancyPdfReportData.buildHouseDetailRows(chart, houses, 7)
+    assertEquals(16, houseRows.size)
+    assertEquals(1, houseRows.count { it.isTarget })
+    assertTrue(houseRows[6].headerLeft.contains("★ CIBLE"))
+
+    val sections = com.example.data.local.GeomancyPdfReportData.buildInterpretationSections(
+      chart = chart,
+      interpretation = interp,
+      personalNotes = "Offrande blanche prévue vendredi.",
+    )
+    assertEquals(13, sections.size)
+    assertTrue(sections.any { it.first.contains("Shaklas") })
+    assertTrue(sections.any { it.first.contains("Sakira") })
+    assertTrue(sections.last().second == "Offrande blanche prévue vendredi.")
   }
 }

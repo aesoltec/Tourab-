@@ -1,5 +1,22 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +44,7 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -81,6 +99,8 @@ import com.example.domain.ThemeCalculator
 import com.example.ui.components.ElementPill
 import com.example.ui.components.GeomancyFigureGlyph
 import com.example.ui.components.NaturePill
+import com.example.ui.components.SaveDestination
+import com.example.ui.components.SaveThemeWithNotesDialog
 import com.example.ui.components.ShaklaSynthesisCard
 import com.example.ui.components.StandardNaturePill
 import com.example.ui.components.TakhtBoard8422
@@ -106,15 +126,15 @@ fun CastingStudioScreen(
   onCastInqilab: () -> Unit,
   onCastFourEssences: () -> Unit,
   onCastBulughSecondary: () -> Unit,
-  onSaveReading: () -> Unit,
-  onSaveLocalTheme: (String) -> Unit,
+  onSaveWithDestination: (title: String, notes: String, destination: SaveDestination) -> Unit,
   onExportPdf: (String) -> Unit,
+  onSharePdf: () -> Unit,
 ) {
   var question by rememberSaveable { mutableStateOf("") }
   var selectedHouse by rememberSaveable { mutableIntStateOf(2) }
   var selectedModeTab by rememberSaveable { mutableIntStateOf(0) }
   var inspectedHouse by remember { mutableStateOf<Int?>(null) }
-  var showSaveLocalDialog by remember { mutableStateOf(false) }
+  var saveDialogInitialDest by remember { mutableStateOf<SaveDestination?>(null) }
 
   val primaryHouses = remember(houses) { houses.filter { it.number in 1..12 } }
 
@@ -253,8 +273,18 @@ fun CastingStudioScreen(
             )
           }
 
-          Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            when (selectedModeTab) {
+          AnimatedContent(
+            targetState = selectedModeTab,
+            transitionSpec = {
+              (fadeIn(tween(240)) + slideInHorizontally(tween(240)) { w -> if (targetState > initialState) w / 6 else -w / 6 }) togetherWith
+                fadeOut(tween(180))
+            },
+            modifier = Modifier
+              .padding(horizontal = 16.dp, vertical = 14.dp)
+              .animateContentSize(),
+            label = "casting_mode_tab_content",
+          ) { tabIndex ->
+            when (tabIndex) {
               0 -> FourButtonsMotherPane(
                 figures = figures,
                 onThemeCalculated = { mothers ->
@@ -307,30 +337,34 @@ fun CastingStudioScreen(
           isSaving = isSaving,
           isExportingPdf = isExportingPdf,
           onSelectTaskin = onSelectTaskin,
-          onSaveReading = onSaveReading,
-          onRequestSaveLocalTheme = { showSaveLocalDialog = true },
+          onSaveReading = { saveDialogInitialDest = SaveDestination.CLOUD },
+          onRequestSaveLocalTheme = { saveDialogInitialDest = SaveDestination.BOTH },
           onExportPdf = {
             val suggested = activeThemeName.ifBlank {
               activeInterpretation.question.ifBlank { "theme_m${activeInterpretation.questionHouse}" }
             }
             onExportPdf(com.example.data.local.GeomancyPdfExporter.suggestedPdfFileName(suggested))
           },
+          onSharePdf = onSharePdf,
         )
       }
     }
   }
 
-  if (showSaveLocalDialog && activeInterpretation != null) {
-    SaveLocalThemeDialog(
+  val requestedSaveDest = saveDialogInitialDest
+  if (requestedSaveDest != null && activeInterpretation != null) {
+    SaveThemeWithNotesDialog(
       defaultTitle = activeThemeName.ifBlank {
         activeInterpretation.question.trim().ifBlank {
           "Thème M${activeInterpretation.questionHouse} • ${activeChart?.judge?.traditionalName ?: ""}"
         }
       },
-      onDismiss = { showSaveLocalDialog = false },
-      onConfirm = { chosenName ->
-        onSaveLocalTheme(chosenName)
-        showSaveLocalDialog = false
+      suggestedInterpretationSnippet = activeInterpretation.compactSummary,
+      initialDestination = requestedSaveDest,
+      onDismiss = { saveDialogInitialDest = null },
+      onConfirm = { chosenName, notes, dest ->
+        onSaveWithDestination(chosenName, notes, dest)
+        saveDialogInitialDest = null
       },
     )
   }
@@ -452,7 +486,7 @@ private fun SandTapPane(
             Text("Mère ${mIdx + 1}", style = MaterialTheme.typography.labelLarge)
             val rows = (0..3).map { r -> if (counts[mIdx * 4 + r] % 2 != 0) 1 else 2 }
             Spacer(modifier = Modifier.height(4.dp))
-            GeomancyFigureGlyph(rows = rows, width = 24.dp, height = 34.dp)
+            GeomancyFigureGlyph(rows = rows, width = 24.dp, height = 34.dp, animateDots = true)
           }
         }
       }
@@ -584,15 +618,30 @@ private fun FourButtonsMotherPane(
   }
 
   val readyCount = generatedMothers.count { it != null }
+  val readyProgress by animateFloatAsState(
+    targetValue = readyCount / 4f,
+    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+    label = "mothers_ready_progress",
+  )
 
   Column(
     verticalArrangement = Arrangement.spacedBy(12.dp),
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier
+      .fillMaxWidth()
+      .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
   ) {
     Text(
       text = "Appuyez sur les 4 boutons ci-dessous pour tirer les 4 Mères (M1 à M4). Dès que les 4 Mères sont prêtes, les 12 maisons dérivées s'affichent automatiquement en 8 / 4 / 2 / 2.",
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    LinearProgressIndicator(
+      progress = { readyProgress },
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(5.dp)
+        .clip(RoundedCornerShape(999.dp)),
     )
 
     listOf(0 to 1, 2 to 3).forEach { (leftIdx, rightIdx) ->
@@ -602,18 +651,32 @@ private fun FourButtonsMotherPane(
       ) {
         listOf(leftIdx, rightIdx).forEach { idx ->
           val fig = generatedMothers[idx]
-          Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (fig != null) {
+          val cardBg by animateColorAsState(
+            targetValue = if (fig != null) {
               MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
             } else {
               MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             },
+            animationSpec = tween(280),
+            label = "mother_card_bg_$idx",
+          )
+          val cardBorder by animateColorAsState(
+            targetValue = if (fig != null) {
+              MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+            } else {
+              MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            },
+            animationSpec = tween(280),
+            label = "mother_card_border_$idx",
+          )
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = cardBg,
             modifier = Modifier
               .weight(1f)
               .border(
                 width = 1.dp,
-                color = if (fig != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                color = cardBorder,
                 shape = RoundedCornerShape(14.dp),
               ),
           ) {
@@ -627,33 +690,54 @@ private fun FourButtonsMotherPane(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
               )
-              if (fig != null) {
-                GeomancyFigureGlyph(rows = fig.rows, width = 28.dp, height = 42.dp)
-                Text(
-                  text = fig.traditionalName,
-                  style = MaterialTheme.typography.titleSmall,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text = "Points : ${formatDotComposition(fig.rows)}",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                  ElementPill(fig.element)
-                  StandardNaturePill(fig.nature)
-                }
-              } else {
-                Box(
-                  modifier = Modifier.height(66.dp),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Text(
-                    text = "En attente",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
+              AnimatedContent(
+                targetState = fig,
+                transitionSpec = {
+                  (fadeIn(tween(280)) + scaleIn(
+                    initialScale = 0.80f,
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+                  )) togetherWith (fadeOut(tween(160)) + scaleOut(targetScale = 0.90f))
+                },
+                label = "mother_reveal_$idx",
+              ) { revealed ->
+                if (revealed != null) {
+                  Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    GeomancyFigureGlyph(
+                      rows = revealed.rows,
+                      width = 28.dp,
+                      height = 42.dp,
+                      animateDots = true,
+                    )
+                    Text(
+                      text = revealed.traditionalName,
+                      style = MaterialTheme.typography.titleSmall,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                      text = "Points : ${formatDotComposition(revealed.rows)}",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                      ElementPill(revealed.element)
+                      StandardNaturePill(revealed.nature)
+                    }
+                  }
+                } else {
+                  Box(
+                    modifier = Modifier.height(66.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text(
+                      text = "En attente",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
                 }
               }
               Button(
@@ -858,6 +942,8 @@ private fun Chart16HousesCard(
           if (rightToLeft) "2 • Témoins (Gauche M14 • Droit M13)" else "2 • Témoins (M13 • M14)",
           "2 • Juge (M15) & Sentence (M16)",
         ),
+        animateReveal = true,
+        revealTrigger = chart,
         onSelectPosition = { houseNum, _ -> onInspectHouse(houseNum) },
       )
 
@@ -892,7 +978,11 @@ private fun Chart16HousesCard(
         )
       }
 
-      if (showDerivations) {
+      AnimatedVisibility(
+        visible = showDerivations,
+        enter = fadeIn(tween(240)) + expandVertically(tween(260)),
+        exit = fadeOut(tween(180)) + shrinkVertically(tween(220)),
+      ) {
         val h = chart.housesFigures
         Surface(
           color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -948,6 +1038,7 @@ private fun AlgorithmicInterpretationCard(
   onSaveReading: () -> Unit,
   onRequestSaveLocalTheme: () -> Unit,
   onExportPdf: () -> Unit,
+  onSharePdf: () -> Unit,
 ) {
   val toneColor = natureColor(interpretation.verdictTone)
 
@@ -1122,19 +1213,20 @@ private fun AlgorithmicInterpretationCard(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Button(
-          onClick = onRequestSaveLocalTheme,
+          onClick = onSharePdf,
+          enabled = !isExportingPdf,
           modifier = Modifier
             .weight(1f)
             .height(48.dp)
-            .testTag("save_local_theme_button"),
+            .testTag("share_pdf_button"),
         ) {
-          Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(modifier = Modifier.size(6.dp))
-          Text(
-            text = if (activeThemeName.isBlank()) "Sauvegarder & Nommer" else "Enregistrer copie",
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
+          if (isExportingPdf) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+          } else {
+            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.size(6.dp))
+            Text("Partager PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
         }
         OutlinedButton(
           onClick = onExportPdf,
@@ -1144,14 +1236,26 @@ private fun AlgorithmicInterpretationCard(
             .height(48.dp)
             .testTag("export_pdf_button"),
         ) {
-          if (isExportingPdf) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-          } else {
-            Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.size(6.dp))
-            Text("Exporter PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
+          Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.size(6.dp))
+          Text("Enregistrer PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+      }
+
+      OutlinedButton(
+        onClick = onRequestSaveLocalTheme,
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(48.dp)
+          .testTag("save_local_theme_button"),
+      ) {
+        Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.size(6.dp))
+        Text(
+          text = if (activeThemeName.isBlank()) "Sauvegarder en Local & Notes" else "Enregistrer copie locale",
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
       }
 
       OutlinedButton(
@@ -1171,61 +1275,11 @@ private fun AlgorithmicInterpretationCard(
         } else {
           Icon(Icons.Filled.BookmarkAdd, contentDescription = null)
           Spacer(modifier = Modifier.size(8.dp))
-          Text("Synchroniser dans le Journal Cloud")
+          Text("Enregistrer sur Firestore avec Notes")
         }
       }
     }
   }
-}
-
-@Composable
-private fun SaveLocalThemeDialog(
-  defaultTitle: String,
-  onDismiss: () -> Unit,
-  onConfirm: (String) -> Unit,
-) {
-  var themeTitle by rememberSaveable(defaultTitle) { mutableStateOf(defaultTitle.take(80)) }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Nommer & Sauvegarder le Thème") },
-    text = {
-      Column(
-        modifier = Modifier.testTag("save_local_theme_dialog"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text(
-          text = "Donnez un nom clair à ce thème pour le retrouver facilement dans vos archives locales (Room).",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(
-          value = themeTitle,
-          onValueChange = { if (it.length <= 80) themeTitle = it },
-          label = { Text("Nom du thème") },
-          placeholder = { Text("Ex : Projet boutique Décembre") },
-          singleLine = true,
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("local_theme_name_input"),
-        )
-      }
-    },
-    confirmButton = {
-      Button(
-        onClick = { onConfirm(themeTitle) },
-        enabled = themeTitle.isNotBlank(),
-        modifier = Modifier.testTag("confirm_save_local_theme_button"),
-      ) {
-        Text("Sauvegarder")
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) {
-        Text("Annuler")
-      }
-    },
-  )
 }
 
 @Composable

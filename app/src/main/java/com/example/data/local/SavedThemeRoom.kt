@@ -26,6 +26,7 @@ data class SavedThemeEntity(
   val harmonyScore: Int,
   val verdictTitle: String,
   val compactSummary: String,
+  val interpretationNotes: String = "",
   val createdAtMillis: Long = System.currentTimeMillis(),
 ) {
   fun mothersBinaryList(): List<String> =
@@ -45,6 +46,7 @@ interface SavedThemeDao {
       "WHERE title LIKE '%' || :query || '%' " +
       "OR question LIKE '%' || :query || '%' " +
       "OR judgeName LIKE '%' || :query || '%' " +
+      "OR interpretationNotes LIKE '%' || :query || '%' " +
       "ORDER BY createdAtMillis DESC"
   )
   fun searchThemes(query: String): Flow<List<SavedThemeEntity>>
@@ -57,6 +59,9 @@ interface SavedThemeDao {
 
   @Query("UPDATE saved_themes SET title = :newTitle WHERE id = :id")
   suspend fun renameTheme(id: Long, newTitle: String)
+
+  @Query("UPDATE saved_themes SET interpretationNotes = :notes WHERE id = :id")
+  suspend fun updateNotes(id: Long, notes: String)
 
   @Query("DELETE FROM saved_themes WHERE id = :id")
   suspend fun deleteById(id: Long)
@@ -75,10 +80,12 @@ class SavedThemeRepository(
     chart: GeomancyChart,
     interpretation: GeomancyInterpretation,
     method: CastingMethod,
+    interpretationNotes: String = "",
   ): Long {
     val cleanTitle = title.trim().ifBlank {
       interpretation.question.trim().ifBlank { "Thème M${interpretation.questionHouse}" }
     }
+    val cleanNotes = interpretationNotes.trim().take(4000)
     val all16Codes = (1..16).mapNotNull { chart.housesFigures[it]?.binaryCode }.joinToString(",")
     val mothersCodes = chart.mothers.joinToString(",") { it.binaryCode }
     val entity = SavedThemeEntity(
@@ -94,6 +101,7 @@ class SavedThemeRepository(
       harmonyScore = interpretation.harmonyScore,
       verdictTitle = interpretation.verdictTitle,
       compactSummary = interpretation.compactSummary,
+      interpretationNotes = cleanNotes,
       createdAtMillis = System.currentTimeMillis(),
     )
     return dao.insertTheme(entity)
@@ -104,6 +112,10 @@ class SavedThemeRepository(
     if (clean.isNotEmpty()) {
       dao.renameTheme(id, clean)
     }
+  }
+
+  suspend fun updateNotes(id: Long, notes: String) {
+    dao.updateNotes(id, notes.trim().take(4000))
   }
 
   suspend fun deleteTheme(id: Long) {

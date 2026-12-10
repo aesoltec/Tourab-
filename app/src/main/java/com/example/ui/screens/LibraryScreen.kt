@@ -44,11 +44,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,6 +81,7 @@ import com.example.ui.components.formatDotComposition
 import com.example.domain.FigureGender
 import com.example.domain.FigureSpiritRealm
 import com.example.ui.components.GenderPill
+import com.example.ui.components.ManbaHouseElementsPanel
 import com.example.ui.components.SpiritRealmPill
 import com.example.ui.components.simpleElementHint
 
@@ -88,8 +90,17 @@ fun LibraryScreen(
   figures: List<GeomancyFigure>,
   houses: List<GeomancyHouse>,
   rawJsonSchema: String,
+  activeChart: com.example.domain.GeomancyChart? = null,
+  requestedSubTab: Int = 0,
+  onSubTabConsumed: () -> Unit = {},
 ) {
-  var activeSubTab by rememberSaveable { mutableIntStateOf(0) }
+  var activeSubTab by rememberSaveable { mutableIntStateOf(requestedSubTab.coerceIn(0, 4)) }
+  LaunchedEffect(requestedSubTab) {
+    if (requestedSubTab != 0) {
+      activeSubTab = requestedSubTab.coerceIn(0, 4)
+      onSubTabConsumed()
+    }
+  }
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedElement by rememberSaveable { mutableStateOf<GeomancyElement?>(null) }
   var selectedNature by rememberSaveable { mutableStateOf<GeomanticNature?>(null) }
@@ -133,26 +144,36 @@ fun LibraryScreen(
   val byBinary = remember(figures) { figures.associateBy { it.binaryCode } }
 
   Column(modifier = Modifier.fillMaxSize()) {
-    TabRow(selectedTabIndex = activeSubTab) {
+    ScrollableTabRow(selectedTabIndex = activeSubTab, edgePadding = 8.dp) {
       Tab(
         selected = activeSubTab == 0,
         onClick = { activeSubTab = 0 },
         text = { Text("16 Figures") },
+        modifier = Modifier.testTag("library_tab_figures"),
       )
       Tab(
         selected = activeSubTab == 1,
         onClick = { activeSubTab = 1 },
-        text = { Text("Maisons") },
+        text = { Text("Glossaire") },
+        modifier = Modifier.testTag("library_tab_glossary"),
       )
       Tab(
         selected = activeSubTab == 2,
         onClick = { activeSubTab = 2 },
-        text = { Text("Tasakîn") },
+        text = { Text("Maisons") },
+        modifier = Modifier.testTag("library_tab_houses"),
       )
       Tab(
         selected = activeSubTab == 3,
         onClick = { activeSubTab = 3 },
+        text = { Text("Tasakîn") },
+        modifier = Modifier.testTag("library_tab_taskins"),
+      )
+      Tab(
+        selected = activeSubTab == 4,
+        onClick = { activeSubTab = 4 },
         text = { Text("Sources") },
+        modifier = Modifier.testTag("library_tab_sources"),
       )
     }
 
@@ -347,7 +368,9 @@ fun LibraryScreen(
         }
       }
 
-      1 -> LazyColumn(
+      1 -> GlossaryScreen(figuresByBinary = byBinary)
+
+      2 -> LazyColumn(
         modifier = Modifier
           .fillMaxSize()
           .padding(horizontal = 16.dp),
@@ -355,31 +378,11 @@ fun LibraryScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         item {
-          Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Column(
-              modifier = Modifier.padding(14.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Text(
-                text = "Équilibre Parfait des 16 Maisons (4 par Élément)",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-              )
-              Text(
-                text = "La suite 1-2-3-4 partage harmonieusement les 16 maisons :\n" +
-                  "• 4 Maisons Feu : M1, M5, M9, M13\n" +
-                  "• 4 Maisons Air : M2, M6, M10, M14\n" +
-                  "• 4 Maisons Eau : M3, M7, M11, M15\n" +
-                  "• 4 Maisons Terre : M4, M8, M12, M16",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
+          ManbaHouseElementsPanel(
+            figures = figures,
+            houses = houses,
+            activeChart = activeChart,
+          )
         }
         item {
           LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -434,7 +437,7 @@ fun LibraryScreen(
         }
       }
 
-      2 -> LazyColumn(
+      3 -> LazyColumn(
         modifier = Modifier
           .fillMaxSize()
           .padding(horizontal = 16.dp),

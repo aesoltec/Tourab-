@@ -443,4 +443,170 @@ class GeomancyEngineTest {
     }
     assertTrue("Classical syntheses must produce varied figures across charts", distinctPortraitsObserved.size >= 5)
   }
+
+  @Test
+  fun manbaHouseElementsAndVerificationPanelMatchBookRules() {
+    val audit = com.example.domain.ManbaHouseElements.auditAll16Houses()
+    assertTrue(audit.isStrictlyBalanced)
+    assertTrue(audit.matchesBamanankanCycle)
+    assertEquals(16, audit.totalHouses)
+    assertEquals(listOf(1, 5, 9, 13), audit.fireHouses)
+    assertEquals(listOf(2, 6, 10, 14), audit.airHouses)
+    assertEquals(listOf(3, 7, 11, 15), audit.waterHouses)
+    assertEquals(listOf(4, 8, 12, 16), audit.earthHouses)
+    assertEquals(8, audit.lightDayCount)
+    assertEquals(8, audit.heavyNightCount)
+    assertEquals(8, audit.maleOddCount)
+    assertEquals(8, audit.femaleEvenCount)
+
+    val figures = buildAll16Figures()
+    val byBinary = figures.associateBy { it.binaryCode }
+
+    // Fire figure (Djanfa Almami 1121) in M1 (Fire) -> Nar fi Nar (IDENTICAL)
+    val fireCheck = com.example.domain.ManbaHouseElements.verifyFigureInHouse(1, byBinary.getValue("1121"))
+    assertEquals(com.example.domain.ElementalMatchLevel.IDENTICAL, fireCheck.matchLevel)
+    assertTrue(fireCheck.arabicInteractionTag.contains("Nār"))
+
+    // Djinn figure (5 pts odd) in M15 -> rejected by M15 parity guard; Humaine figure (6 pts even) -> accepted
+    val djinnM15 = com.example.domain.ManbaHouseElements.verifyFigureInHouse(15, byBinary.getValue("1121"))
+    assertTrue(!djinnM15.isM15Valid)
+    val humanM15 = com.example.domain.ManbaHouseElements.verifyFigureInHouse(15, byBinary.getValue("2222"))
+    assertTrue(humanM15.isM15Valid)
+
+    // Full chart audit & Daughters -> Final Figure (F) consistency
+    val mothers = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+    val chartAudit = com.example.domain.ManbaHouseElements.verifyChartCompatibility(chart)
+    assertEquals(16, chartAudit.checks.size)
+    assertTrue(chartAudit.isM15Valid)
+    assertEquals("1122", chart.daughters[0].binaryCode)
+    assertEquals(chart.sentence.binaryCode, com.example.domain.ShaklaSynthesisEngine.compute(chart, byBinary, GeomancyEngine.computeFourEssences(chart, byBinary)).cascadeFinal16.binaryCode)
+  }
+
+  @Test
+  fun westAfricanGlossaryCoversCoreTermsAndSearchFiltering() {
+    val terms = com.example.domain.GeomancyGlossary.terms
+    assertTrue("Glossary should include at least 20 traditional terms", terms.size >= 20)
+    assertEquals("Glossary term IDs must be unique", terms.size, terms.map { it.id }.toSet().size)
+    assertEquals(
+      "Every glossary category must have entries",
+      com.example.domain.GlossaryCategory.entries.toSet(),
+      terms.map { it.category }.toSet(),
+    )
+
+    val validCodes = buildAll16Figures().map { it.binaryCode }.toSet()
+    terms.forEach { term ->
+      assertTrue(term.term.isNotBlank() && term.shortDefinition.isNotBlank() && term.detailedExplanation.isNotBlank())
+      term.relatedFigureBinary?.let { code ->
+        assertTrue("Invalid related figure binary code $code on ${term.id}", code in validCodes)
+      }
+    }
+
+    assertTrue(com.example.domain.GeomancyGlossary.searchAndFilter("Tars", null).any { it.id == "tars" })
+    assertTrue(com.example.domain.GeomancyGlossary.searchAndFilter("N'Toro", null).any { it.id == "ntoro" })
+    assertTrue(com.example.domain.GeomancyGlossary.searchAndFilter("Mères", null).any { it.id == "meres" })
+    assertTrue(com.example.domain.GeomancyGlossary.searchAndFilter("Témoins", null).any { it.id == "temoins" })
+    assertTrue(com.example.domain.GeomancyGlossary.searchAndFilter("Saraka", com.example.domain.GlossaryCategory.RITES_SAGESSE).any { it.id == "saraka" })
+  }
+
+  @Test
+  fun beginnerGuidedCurriculumAnd16FigureQuizEngineCoverAll16Figures() {
+    val steps = com.example.domain.BeginnerGuidedCurriculum.steps
+    assertEquals(5, steps.size)
+    val all16Codes = com.example.domain.GeomanticFigure.standardSixteen.map { it.binaryCode }.toSet()
+    steps.forEachIndexed { idx, step ->
+      assertEquals(idx + 1, step.stepNumber)
+      assertTrue(step.practiceTargetBinary in all16Codes)
+      assertTrue(step.checkCorrectIndex in step.checkOptions.indices)
+      assertTrue(step.exampleBinaries.all { it in all16Codes })
+    }
+
+    // Live row builder resolution across all 16 figures
+    val catalog = buildAll16Figures()
+    com.example.domain.GeomanticFigure.standardSixteen.forEach { std ->
+      val (resolvedStd, resolvedCat) = com.example.domain.BeginnerGuidedCurriculum.resolveFigureFromRows(std.rows, catalog)
+      assertEquals(std.binaryCode, resolvedStd.binaryCode)
+      assertEquals(std.binaryCode, resolvedCat?.binaryCode)
+      assertTrue(com.example.domain.FigureRecognitionQuizEngine.verifyTactileBuild(std.rows, std.binaryCode))
+    }
+
+    // Every quiz mode with count 16 covers all 16 unique figures with valid choices
+    com.example.domain.FigureQuizMode.entries.forEach { mode ->
+      val questions = com.example.domain.FigureRecognitionQuizEngine.generateRound(
+        mode = mode,
+        questionCount = 16,
+        figuresCatalog = catalog,
+        seed = 42L + mode.ordinal,
+      )
+      assertEquals(16, questions.size)
+      assertEquals("Mode $mode must test all 16 unique figures", all16Codes, questions.map { it.targetBinary }.toSet())
+      questions.forEach { q ->
+        if (q.mode == com.example.domain.FigureQuizMode.TRACE_TACTILE) {
+          assertTrue(q.options.isEmpty())
+          assertTrue(com.example.domain.FigureRecognitionQuizEngine.verifyTactileBuild(q.rows, q.targetBinary))
+        } else {
+          assertEquals(4, q.options.size)
+          assertTrue(q.correctIndex in 0..3)
+          if (q.mode != com.example.domain.FigureQuizMode.ATTRIBUTES_M15) {
+            assertEquals("Options for ${q.id} should be 4 distinct figures", 4, q.options.map { it.binaryCode }.toSet().size)
+            assertEquals(q.targetBinary, q.options[q.correctIndex].binaryCode)
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun sakiraEngineComputesMajeurePairsMoyenneGroupsAndCustomSelectionsFromCorpusRules() {
+    val figures = buildAll16Figures()
+    val byBinary = figures.associateBy { it.binaryCode }
+
+    // Corpus pp. 582-583: exact 10 eligible + 6 ineligible houses partitioning 1..16
+    assertEquals(10, com.example.domain.SakiraEngine.ELIGIBLE_HOUSES.size)
+    assertEquals(6, com.example.domain.SakiraEngine.INELIGIBLE_HOUSES.size)
+    assertEquals((1..16).toSet(), (com.example.domain.SakiraEngine.ELIGIBLE_HOUSES + com.example.domain.SakiraEngine.INELIGIBLE_HOUSES).toSet())
+    assertEquals(setOf(1, 3, 7, 8, 9, 10, 11, 12, 14, 15), com.example.domain.SakiraEngine.ELIGIBLE_HOUSES.toSet())
+    assertEquals(setOf(2, 4, 5, 6, 13, 16), com.example.domain.SakiraEngine.INELIGIBLE_HOUSES.toSet())
+
+    val mothers = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+    val report = com.example.domain.SakiraEngine.compute(chart, byBinary)
+
+    // Sakira Majeure: 5 disjoint pairs covering all 10 eligible houses
+    assertEquals(5, report.majorPairs.size)
+    val pairedHouses = report.majorPairs.flatMap { listOf(it.firstHouse, it.secondHouse) }.toSet()
+    assertEquals(com.example.domain.SakiraEngine.ELIGIBLE_HOUSES.toSet(), pairedHouses)
+
+    // Resulting Sakira Majeure sign must match sequential copulation of all 5 pair figures
+    val expectedMajSign = report.majorPairs.drop(1).fold(report.majorPairs.first().resultFigure) { acc, pair ->
+      GeomancyEngine.copulate(acc, pair.resultFigure, byBinary)
+    }
+    assertEquals(expectedMajSign.binaryCode, report.sakiraMajeureSign.binaryCode)
+    assertTrue(report.prescribedSarakaMajeure.isNotBlank())
+
+    // Katina pointer must land inside the 10 eligible houses
+    assertTrue(report.katinaPointerHouse in com.example.domain.SakiraEngine.ELIGIBLE_HOUSES)
+    assertTrue(report.oddPointsAcrossTenHouses > 0)
+
+    // Sakira Moyenne: 3 quaternary groups starting with Foroba Sakira {11, 15, 3, 7}
+    assertEquals(3, report.moyenneGroups.size)
+    assertEquals(listOf(11, 15, 3, 7), report.moyenneGroups[0].houses)
+    assertEquals(listOf(1, 12, 8, 9), report.moyenneGroups[1].houses)
+    assertEquals(listOf(8, 10, 12, 14), report.moyenneGroups[2].houses)
+    report.moyenneGroups.forEach { grp ->
+      val expectedGrpFig = GeomancyEngine.copulate(grp.pairA.resultFigure, grp.pairB.resultFigure, byBinary)
+      assertEquals(expectedGrpFig.binaryCode, grp.groupFigure.binaryCode)
+      assertTrue(grp.prescribedSaraka.isNotBlank())
+    }
+
+    // Custom selection: accepts 2 or 4 unique eligible houses, rejects ineligible or wrong counts
+    val pairCustom = com.example.domain.SakiraEngine.computeCustomSelection(listOf(11, 15), chart, byBinary)
+    assertEquals(report.majorPairs[0].resultFigure.binaryCode, pairCustom?.resultFigure?.binaryCode)
+
+    val quartetCustom = com.example.domain.SakiraEngine.computeCustomSelection(listOf(11, 15, 3, 7), chart, byBinary)
+    assertEquals(report.moyenneGroups[0].groupFigure.binaryCode, quartetCustom?.resultFigure?.binaryCode)
+
+    assertEquals(null, com.example.domain.SakiraEngine.computeCustomSelection(listOf(2, 4), chart, byBinary))
+    assertEquals(null, com.example.domain.SakiraEngine.computeCustomSelection(listOf(1, 3, 7), chart, byBinary))
+  }
 }

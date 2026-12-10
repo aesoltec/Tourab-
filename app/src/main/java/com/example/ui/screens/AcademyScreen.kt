@@ -23,13 +23,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +86,7 @@ fun AcademyScreen(
   onCompleteModule: (AcademyModule) -> Unit,
   onPassQuiz: (AcademicRank) -> Unit,
   onOpenStudio: () -> Unit,
+  onOpenGlossary: () -> Unit = {},
 ) {
   val progress = (progressState as? UiState.Success)?.data ?: UserProgressDoc()
   val unlockedRankIndex = progress.currentRankIndex.toInt().coerceIn(0, 6)
@@ -89,9 +94,18 @@ fun AcademyScreen(
     mutableStateOf(AcademicRank.fromIndex(unlockedRankIndex))
   }
   var activeQuizRank by remember { mutableStateOf<AcademicRank?>(null) }
+  var showBeginnerGuided by rememberSaveable { mutableStateOf(false) }
   var showCopulationLab by remember { mutableStateOf(false) }
   var showSymbolicLessons by remember { mutableStateOf(true) }
   var showShaklaCourse by remember { mutableStateOf(true) }
+
+  if (showBeginnerGuided) {
+    BeginnerGuidedScreen(
+      figures = figures,
+      onBack = { showBeginnerGuided = false },
+    )
+    return
+  }
 
   val byBinary = remember(figures) { figures.associateBy { it.binaryCode } }
   val rankModules = remember(selectedRank) { AcademyCurriculum.modulesForRank(selectedRank) }
@@ -110,7 +124,9 @@ fun AcademyScreen(
         unlockedRank = AcademicRank.fromIndex(unlockedRankIndex),
         showSymbolicLessons = showSymbolicLessons,
         showShaklaCourse = showShaklaCourse,
+        onOpenBeginnerGuided = { showBeginnerGuided = true },
         onOpenStudio = onOpenStudio,
+        onOpenGlossary = onOpenGlossary,
         onToggleCopulationLab = { showCopulationLab = !showCopulationLab },
         onToggleSymbolicLessons = { showSymbolicLessons = !showSymbolicLessons },
         onToggleShaklaCourse = { showShaklaCourse = !showShaklaCourse },
@@ -258,7 +274,9 @@ private fun AcademyHeroHeader(
   unlockedRank: AcademicRank,
   showSymbolicLessons: Boolean,
   showShaklaCourse: Boolean,
+  onOpenBeginnerGuided: () -> Unit,
   onOpenStudio: () -> Unit,
+  onOpenGlossary: () -> Unit,
   onToggleCopulationLab: () -> Unit,
   onToggleSymbolicLessons: () -> Unit,
   onToggleShaklaCourse: () -> Unit,
@@ -336,11 +354,26 @@ private fun AcademyHeroHeader(
             .height(8.dp)
             .clip(RoundedCornerShape(999.dp)),
         )
+        Button(
+          onClick = onOpenBeginnerGuided,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("academy_open_beginner_guided_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.School,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(8.dp))
+          Text("Mode Guidé Débutant & Quiz 16 Figures")
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Button(
+          OutlinedButton(
             onClick = onOpenStudio,
             modifier = Modifier
               .weight(1f)
@@ -362,6 +395,21 @@ private fun AcademyHeroHeader(
             Spacer(modifier = Modifier.size(6.dp))
             Text("Atelier d'Addition")
           }
+        }
+        OutlinedButton(
+          onClick = onOpenGlossary,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("academy_open_glossary_button"),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text("Glossaire Ouest-Africain (Tars, N'Toro, Mères…)")
         }
         OutlinedButton(
           onClick = onToggleShaklaCourse,

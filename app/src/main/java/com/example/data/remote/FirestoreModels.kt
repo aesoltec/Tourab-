@@ -24,14 +24,18 @@ data class UserProgressDoc(
 data class SavedReadingDoc(
   @DocumentId val id: String = "",
   val userId: String = "",
+  val title: String = "",
   val question: String = "",
   val questionHouse: Long = 1L,
+  val taskinName: String = "WEST_AFRICAN_BAMANANKAN",
   val castingMethod: String = "QUICK_CAST",
   val mothersBinary: List<String> = emptyList(),
+  val allHousesBinary: List<String> = emptyList(),
   val judgeName: String = "",
   val sentenceName: String = "",
   val harmonyScore: Long = 50L,
   val summaryVerdict: String = "",
+  val interpretationNotes: String = "",
   @ServerTimestamp val createdAt: Timestamp? = null,
   @ServerTimestamp val updatedAt: Timestamp? = null,
 )

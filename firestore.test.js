@@ -104,21 +104,31 @@ test("Owner can create and update UserProgress, while spoofing, ghost keys, or i
   await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
 });
 
-test("Owner can create, list, update question, and delete SavedReading; rejects @DocumentId id field and cross-user access", async () => {
+test("Owner can create, list, update title/notes/question, and delete SavedReading; rejects @DocumentId id field, invalid notes/houses, and cross-user access", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const created = new Date(Date.now() - 5000);
+  const sixteenHouses = [
+    "1121", "1222", "2111", "2212",
+    "1122", "1212", "2112", "1211",
+    "2211", "1221", "2121", "2221",
+    "1111", "2122", "2222", "1112",
+  ];
 
   const validReading = {
     userId: ALICE_UID,
+    title: "Commerce Décembre",
     question: "Mon projet commercial va-t-il prospérer ?",
     questionHouse: 2,
+    taskinName: "WEST_AFRICAN_BAMANANKAN",
     castingMethod: "SAND_TAP",
     mothersBinary: ["1121", "1222", "2111", "2212"],
-    judgeName: "Mori Zoumana",
+    allHousesBinary: sixteenHouses,
+    judgeName: "Moussa",
     sentenceName: "Adama",
     harmonyScore: 84,
     summaryVerdict: "Favorable dans la Maison des Biens.",
+    interpretationNotes: "M2 en accord avec M10 ; offrir du lait frais.",
     createdAt: created,
     updatedAt: created,
   };
@@ -131,12 +141,30 @@ test("Owner can create, list, update question, and delete SavedReading; rejects 
     aliceDb.collection("users").doc(ALICE_UID).collection("readings").get()
   );
 
-  // Partial update of question/questionHouse
+  // Partial update of title, question, and interpretationNotes
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("readings").doc("read_1").update({
+      title: "Commerce Décembre (Suivi)",
       question: "Question précisée",
       questionHouse: 10,
+      interpretationNotes: "Résultat positif confirmé après 7 jours.",
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject oversized interpretationNotes (> 4000 chars)
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("readings").doc("read_1").update({
+      interpretationNotes: "a".repeat(4001),
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject invalid allHousesBinary length (must be 16 when supplied)
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("readings").doc("read_bad_houses").set({
+      ...validReading,
+      allHousesBinary: ["1121", "1222"],
     })
   );
 

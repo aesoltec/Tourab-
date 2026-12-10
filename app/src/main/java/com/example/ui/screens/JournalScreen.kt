@@ -14,11 +14,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.components.CloudReadingConsultDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,11 +69,16 @@ fun JournalScreen(
   localThemes: List<SavedThemeEntity>,
   figuresByBinary: Map<String, GeomancyFigure>,
   onOpenReading: (SavedReadingDoc) -> Unit,
+  onUpdateReadingNotes: (readingId: String, title: String, question: String, notes: String) -> Unit,
+  onExportCloudReadingPdf: (SavedReadingDoc) -> Unit,
+  onShareCloudReadingPdf: (SavedReadingDoc) -> Unit,
   onDeleteReading: (String) -> Unit,
   onOpenLocalTheme: (SavedThemeEntity) -> Unit,
   onRenameLocalTheme: (Long, String) -> Unit,
+  onUpdateLocalThemeNotes: (Long, String) -> Unit,
   onDeleteLocalTheme: (Long) -> Unit,
   onExportLocalThemePdf: (SavedThemeEntity) -> Unit,
+  onShareLocalThemePdf: (SavedThemeEntity) -> Unit,
   onOpenCastingStudio: () -> Unit,
   onSignOut: () -> Unit,
 ) {
@@ -76,6 +88,7 @@ fun JournalScreen(
   var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
   var localSearchQuery by rememberSaveable { mutableStateOf("") }
   var consultedEntity by remember { mutableStateOf<SavedThemeEntity?>(null) }
+  var consultedReading by remember { mutableStateOf<SavedReadingDoc?>(null) }
   var renamingEntity by remember { mutableStateOf<SavedThemeEntity?>(null) }
 
   val filteredLocalThemes = remember(localThemes, localSearchQuery) {
@@ -85,7 +98,8 @@ fun JournalScreen(
       it.title.contains(q, ignoreCase = true) ||
         it.question.contains(q, ignoreCase = true) ||
         it.judgeName.contains(q, ignoreCase = true) ||
-        it.verdictTitle.contains(q, ignoreCase = true)
+        it.verdictTitle.contains(q, ignoreCase = true) ||
+        it.interpretationNotes.contains(q, ignoreCase = true)
     }
   }
 
@@ -191,6 +205,7 @@ fun JournalScreen(
             onConsult = { consultedEntity = entity },
             onRename = { renamingEntity = entity },
             onExportPdf = { onExportLocalThemePdf(entity) },
+            onSharePdf = { onShareLocalThemePdf(entity) },
             onDelete = { onDeleteLocalTheme(entity.id) },
           )
         }
@@ -274,7 +289,10 @@ fun JournalScreen(
               items(readingsState.data, key = { it.id }) { reading ->
                 SavedReadingCard(
                   reading = reading,
+                  onConsult = { consultedReading = reading },
                   onOpen = { onOpenReading(reading) },
+                  onSharePdf = { onShareCloudReadingPdf(reading) },
+                  onExportPdf = { onExportCloudReadingPdf(reading) },
                   onDelete = { onDeleteReading(reading.id) },
                 )
               }
@@ -285,17 +303,48 @@ fun JournalScreen(
     }
   }
 
-  val activeConsult = consultedEntity
+  val activeConsult = consultedEntity?.let { current ->
+    localThemes.firstOrNull { it.id == current.id } ?: current
+  }
   if (activeConsult != null) {
     ConsultLocalThemeDialog(
       entity = activeConsult,
       figuresByBinary = figuresByBinary,
       onDismiss = { consultedEntity = null },
+      onSaveNotes = { updatedNotes ->
+        onUpdateLocalThemeNotes(activeConsult.id, updatedNotes)
+      },
       onOpenInStudio = {
         consultedEntity = null
         onOpenLocalTheme(activeConsult)
       },
       onExportPdf = { onExportLocalThemePdf(activeConsult) },
+      onSharePdf = { onShareLocalThemePdf(activeConsult) },
+    )
+  }
+
+  val activeCloudConsult = consultedReading?.let { current ->
+    (readingsState as? UiState.Success)?.data?.firstOrNull { it.id == current.id } ?: current
+  }
+  if (activeCloudConsult != null) {
+    CloudReadingConsultDialog(
+      reading = activeCloudConsult,
+      figuresByBinary = figuresByBinary,
+      onDismiss = { consultedReading = null },
+      onSaveNotes = { newTitle, newNotes ->
+        onUpdateReadingNotes(
+          activeCloudConsult.id,
+          newTitle,
+          activeCloudConsult.question,
+          newNotes,
+        )
+      },
+      onOpenInStudio = {
+        consultedReading = null
+        onOpenReading(activeCloudConsult)
+      },
+      onExportPdf = { onExportCloudReadingPdf(activeCloudConsult) },
+      onSharePdf = { onShareCloudReadingPdf(activeCloudConsult) },
     )
   }
 
@@ -315,7 +364,10 @@ fun JournalScreen(
 @Composable
 private fun SavedReadingCard(
   reading: SavedReadingDoc,
+  onConsult: () -> Unit,
   onOpen: () -> Unit,
+  onSharePdf: () -> Unit,
+  onExportPdf: () -> Unit,
   onDelete: () -> Unit,
 ) {
   val scoreColor = when {
@@ -326,13 +378,14 @@ private fun SavedReadingCard(
   val formattedDate = reading.createdAt?.toDate()?.let { date ->
     SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.FRENCH).format(date)
   } ?: "À l'instant"
+  val displayTitle = reading.title.ifBlank { reading.question }
 
   Card(
     shape = RoundedCornerShape(18.dp),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     modifier = Modifier
       .fillMaxWidth()
-      .clickable(onClick = onOpen)
+      .clickable(onClick = onConsult)
       .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
       .testTag("saved_reading_${reading.id}"),
   ) {
@@ -364,7 +417,14 @@ private fun SavedReadingCard(
         }
       }
 
-      Text(text = reading.question, style = MaterialTheme.typography.titleMedium)
+      Text(text = displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+      if (reading.question.isNotBlank() && !reading.question.equals(displayTitle, ignoreCase = true)) {
+        Text(
+          text = "Question : ${reading.question}",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
       Text(
         text = "Juge : ${reading.judgeName} • Sentence : ${reading.sentenceName}",
         style = MaterialTheme.typography.labelLarge,
@@ -374,24 +434,84 @@ private fun SavedReadingCard(
         text = reading.summaryVerdict,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
       )
+      if (reading.interpretationNotes.isNotBlank()) {
+        Surface(
+          color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(
+            text = "Notes : ${reading.interpretationNotes}",
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+          )
+        }
+      }
 
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        OutlinedButton(onClick = onOpen) {
-          Text("Rouvrir le Thème")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(
+            onClick = onConsult,
+            modifier = Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("consult_reading_${reading.id}"),
+          ) {
+            Icon(Icons.Filled.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.size(6.dp))
+            Text("Consulter")
+          }
+          OutlinedButton(
+            onClick = onOpen,
+            modifier = Modifier.minimumInteractiveComponentSize(),
+          ) {
+            Text("Atelier")
+          }
         }
-        IconButton(
-          onClick = onDelete,
-          modifier = Modifier.testTag("delete_reading_${reading.id}"),
-        ) {
-          Icon(
-            imageVector = Icons.Filled.DeleteOutline,
-            contentDescription = "Supprimer le tirage",
-          )
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+          IconButton(
+            onClick = onSharePdf,
+            modifier = Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("share_pdf_reading_${reading.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Share,
+              contentDescription = "Partager le rapport PDF",
+              tint = MaterialTheme.colorScheme.primary,
+            )
+          }
+          IconButton(
+            onClick = onExportPdf,
+            modifier = Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("export_pdf_reading_${reading.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.PictureAsPdf,
+              contentDescription = "Enregistrer en PDF",
+              tint = MaterialTheme.colorScheme.secondary,
+            )
+          }
+          IconButton(
+            onClick = onDelete,
+            modifier = Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("delete_reading_${reading.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.DeleteOutline,
+              contentDescription = "Supprimer le tirage",
+            )
+          }
         }
       }
     }

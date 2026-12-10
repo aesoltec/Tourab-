@@ -37,15 +37,19 @@ service cloud.firestore {
 
     function isValidSavedReading(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 100)) &&
              data.question is string && data.question.size() >= 1 && data.question.size() <= 240 &&
              data.questionHouse is int && data.questionHouse >= 1 && data.questionHouse <= 12 &&
+             (!('taskinName' in data) || (data.taskinName is string && data.taskinName.size() <= 64)) &&
              data.castingMethod in ['SAND_TAP', 'QUICK_CAST', 'MANUAL'] &&
              data.mothersBinary is list && data.mothersBinary.size() == 4 &&
              data.mothersBinary[0] is string && data.mothersBinary[0].size() == 4 &&
+             (!('allHousesBinary' in data) || (data.allHousesBinary is list && data.allHousesBinary.size() == 16 && data.allHousesBinary[0] is string && data.allHousesBinary[0].size() == 4)) &&
              data.judgeName is string && data.judgeName.size() >= 1 && data.judgeName.size() <= 64 &&
              data.sentenceName is string && data.sentenceName.size() >= 1 && data.sentenceName.size() <= 64 &&
              data.harmonyScore is int && data.harmonyScore >= 0 && data.harmonyScore <= 100 &&
              data.summaryVerdict is string && data.summaryVerdict.size() >= 1 && data.summaryVerdict.size() <= 3000 &&
+             (!('interpretationNotes' in data) || (data.interpretationNotes is string && data.interpretationNotes.size() <= 4000)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -81,7 +85,7 @@ service cloud.firestore {
                          request.auth.uid == userId &&
                          incoming().userId == request.auth.uid &&
                          incoming().keys().hasAll(['userId', 'question', 'questionHouse', 'castingMethod', 'mothersBinary', 'judgeName', 'sentenceName', 'harmonyScore', 'summaryVerdict', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'question', 'questionHouse', 'castingMethod', 'mothersBinary', 'judgeName', 'sentenceName', 'harmonyScore', 'summaryVerdict', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'question', 'questionHouse', 'taskinName', 'castingMethod', 'mothersBinary', 'allHousesBinary', 'judgeName', 'sentenceName', 'harmonyScore', 'summaryVerdict', 'interpretationNotes', 'createdAt', 'updatedAt']) &&
                          isValidSavedReading(incoming());
 
         allow update: if isSignedIn() &&
@@ -91,7 +95,7 @@ service cloud.firestore {
                          request.auth.uid == userId &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['question', 'questionHouse', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'question', 'questionHouse', 'interpretationNotes', 'updatedAt']);
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(readingId) && request.auth.uid == userId;
       }

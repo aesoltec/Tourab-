@@ -18,9 +18,11 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -57,15 +59,19 @@ import com.example.data.local.GeomancyPdfExporter
 import com.example.data.local.GeomancyRoomDatabase
 import com.example.data.local.SavedThemeEntity
 import com.example.data.local.SavedThemeRepository
+import com.example.data.remote.SavedReadingDoc
 import com.example.data.remote.UserGeomancyRepository
+import com.example.domain.GeomancyFigure
 import com.example.data.remote.authStateFlow
 import com.example.data.remote.signOutUser
 import com.example.ui.GeomancyViewModel
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.screens.AcademyScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CastingStudioScreen
 import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.ShaklaStudioScreen
 import com.example.ui.theme.GeomancieTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -91,7 +97,8 @@ private enum class GeomancyTab(
 ) {
   ACADEMY("Académie", Icons.Filled.School, Icons.Outlined.School, "nav_academy"),
   STUDIO("Tirage", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_studio"),
-  FIGURES("Bibliothèque", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_figures"),
+  SHAKLA("Shaklas", Icons.Filled.Calculate, Icons.Outlined.Calculate, "nav_shakla"),
+  FIGURES("Biblio", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_figures"),
   JOURNAL("Journal", Icons.Filled.Book, Icons.Outlined.Book, "nav_journal"),
 }
 
@@ -157,7 +164,10 @@ private fun AuthenticatedGeomancyShell(
   val isExportingPdf by viewModel.isExportingPdf.collectAsStateWithLifecycle()
 
   var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+  var requestedLibrarySubTab by rememberSaveable { mutableIntStateOf(0) }
   var pendingLocalPdfEntity by remember { mutableStateOf<SavedThemeEntity?>(null) }
+  var pendingCloudPdfDoc by remember { mutableStateOf<SavedReadingDoc?>(null) }
+  var pendingShaklaPdfArgs by remember { mutableStateOf<ShaklaPdfPendingArgs?>(null) }
   val snackbarHostState = remember { SnackbarHostState() }
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -179,6 +189,26 @@ private fun AuthenticatedGeomancyShell(
     pendingLocalPdfEntity = null
     if (uri != null && entity != null) {
       viewModel.exportLocalThemePdf(context, uri, entity)
+    }
+  }
+
+  val cloudPdfLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/pdf"),
+  ) { uri ->
+    val doc = pendingCloudPdfDoc
+    pendingCloudPdfDoc = null
+    if (uri != null && doc != null) {
+      viewModel.exportCloudReadingPdf(context, uri, doc)
+    }
+  }
+
+  val shaklaPdfLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/pdf"),
+  ) { uri ->
+    val args = pendingShaklaPdfArgs
+    pendingShaklaPdfArgs = null
+    if (uri != null && args != null) {
+      viewModel.exportShaklaMothersPdf(context, uri, args.mothers, args.title, args.question, args.questionHouse)
     }
   }
 
@@ -213,7 +243,7 @@ private fun AuthenticatedGeomancyShell(
                     contentDescription = tab.label,
                   )
                 },
-                label = { Text(tab.label) },
+                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag(tab.tag),
               )
             }
@@ -239,7 +269,7 @@ private fun AuthenticatedGeomancyShell(
                     contentDescription = tab.label,
                   )
                 },
-                label = { Text(tab.label) },
+                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag(tab.tag),
               )
             }
@@ -253,6 +283,10 @@ private fun AuthenticatedGeomancyShell(
             onCompleteModule = viewModel::completeModule,
             onPassQuiz = viewModel::passRankQuiz,
             onOpenStudio = { selectedTabIndex = GeomancyTab.STUDIO.ordinal },
+            onOpenGlossary = {
+              requestedLibrarySubTab = 1
+              selectedTabIndex = GeomancyTab.FIGURES.ordinal
+            },
           )
 
           GeomancyTab.STUDIO -> CastingStudioScreen(
@@ -272,15 +306,40 @@ private fun AuthenticatedGeomancyShell(
             onCastInqilab = viewModel::castInqilabChart,
             onCastFourEssences = viewModel::castFourEssencesChart,
             onCastBulughSecondary = viewModel::castBulughSecondaryChart,
-            onSaveReading = viewModel::saveActiveReading,
-            onSaveLocalTheme = viewModel::saveActiveThemeLocally,
+            onSaveWithDestination = viewModel::saveActiveThemeWithDestination,
             onExportPdf = { suggestedName -> activePdfLauncher.launch(suggestedName) },
+            onSharePdf = { viewModel.shareActiveThemePdf(context, activeThemeName) },
+          )
+
+          GeomancyTab.SHAKLA -> ShaklaStudioScreen(
+            figures = figures,
+            houses = houses,
+            activeChart = activeChart,
+            onApplyMothersToStudio = { mothers ->
+              viewModel.castFromMothers(
+                mothers = mothers,
+                question = activeInterpretation?.question ?: "Calcul Shakla (Mères → Filles → F)",
+                questionHouse = activeInterpretation?.questionHouse ?: 15,
+              )
+              selectedTabIndex = GeomancyTab.STUDIO.ordinal
+            },
+            onSaveShaklaTheme = viewModel::saveShaklaMothersWithNotes,
+            onExportShaklaPdf = { mothers, title, question, qHouse ->
+              pendingShaklaPdfArgs = ShaklaPdfPendingArgs(mothers, title, question, qHouse)
+              shaklaPdfLauncher.launch(GeomancyPdfExporter.suggestedPdfFileName(title))
+            },
+            onShareShaklaPdf = { mothers, title, question, qHouse ->
+              viewModel.shareShaklaMothersPdf(context, mothers, title, question, qHouse)
+            },
           )
 
           GeomancyTab.FIGURES -> LibraryScreen(
             figures = figures,
             houses = houses,
             rawJsonSchema = rawJsonSchema,
+            activeChart = activeChart,
+            requestedSubTab = requestedLibrarySubTab,
+            onSubTabConsumed = { requestedLibrarySubTab = 0 },
           )
 
           GeomancyTab.JOURNAL -> JournalScreen(
@@ -292,17 +351,25 @@ private fun AuthenticatedGeomancyShell(
               viewModel.reopenSavedReading(doc)
               selectedTabIndex = GeomancyTab.STUDIO.ordinal
             },
+            onUpdateReadingNotes = viewModel::updateCloudReadingNotes,
+            onExportCloudReadingPdf = { doc ->
+              pendingCloudPdfDoc = doc
+              cloudPdfLauncher.launch(GeomancyPdfExporter.suggestedPdfFileName(doc.title.ifBlank { doc.question }))
+            },
+            onShareCloudReadingPdf = { doc -> viewModel.shareCloudReadingPdf(context, doc) },
             onDeleteReading = viewModel::deleteSavedReading,
             onOpenLocalTheme = { entity ->
               viewModel.reopenLocalTheme(entity)
               selectedTabIndex = GeomancyTab.STUDIO.ordinal
             },
             onRenameLocalTheme = viewModel::renameLocalTheme,
+            onUpdateLocalThemeNotes = viewModel::updateLocalThemeNotes,
             onDeleteLocalTheme = viewModel::deleteLocalTheme,
             onExportLocalThemePdf = { entity ->
               pendingLocalPdfEntity = entity
               savedLocalPdfLauncher.launch(GeomancyPdfExporter.suggestedPdfFileName(entity.title))
             },
+            onShareLocalThemePdf = { entity -> viewModel.shareLocalThemePdf(context, entity) },
             onOpenCastingStudio = { selectedTabIndex = GeomancyTab.STUDIO.ordinal },
             onSignOut = {
               signOutUser(credentialManager = credentialManager, scope = scope)
@@ -313,3 +380,10 @@ private fun AuthenticatedGeomancyShell(
     }
   }
 }
+
+private data class ShaklaPdfPendingArgs(
+  val mothers: List<GeomancyFigure>,
+  val title: String,
+  val question: String,
+  val questionHouse: Int,
+)

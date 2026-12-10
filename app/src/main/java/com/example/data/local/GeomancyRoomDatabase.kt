@@ -126,7 +126,7 @@ interface GeomancyDao {
     FigureHouseRoleEntity::class,
     SavedThemeEntity::class,
   ],
-  version = 3,
+  version = 4,
   exportSchema = false,
 )
 abstract class GeomancyRoomDatabase : RoomDatabase() {
@@ -168,6 +168,12 @@ abstract class GeomancyRoomDatabase : RoomDatabase() {
       }
     }
 
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `saved_themes` ADD COLUMN `interpretationNotes` TEXT NOT NULL DEFAULT ''")
+      }
+    }
+
     fun getInstance(context: Context): GeomancyRoomDatabase {
       return INSTANCE ?: synchronized(this) {
         INSTANCE ?: Room.databaseBuilder(
@@ -175,7 +181,7 @@ abstract class GeomancyRoomDatabase : RoomDatabase() {
           GeomancyRoomDatabase::class.java,
           "geomancy_sahel_db",
         )
-          .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
           .build()
           .also { INSTANCE = it }
       }

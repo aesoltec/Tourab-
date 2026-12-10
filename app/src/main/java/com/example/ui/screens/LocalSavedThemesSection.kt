@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,6 +67,7 @@ fun LocalSavedThemeCard(
   onConsult: () -> Unit,
   onRename: () -> Unit,
   onExportPdf: () -> Unit,
+  onSharePdf: () -> Unit,
   onDelete: () -> Unit,
 ) {
   val scoreColor = when {
@@ -172,6 +174,21 @@ fun LocalSavedThemeCard(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      if (entity.interpretationNotes.isNotBlank()) {
+        Surface(
+          color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(
+            text = "Notes : ${entity.interpretationNotes}",
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+          )
+        }
+      }
 
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -201,6 +218,18 @@ fun LocalSavedThemeCard(
             )
           }
           IconButton(
+            onClick = onSharePdf,
+            modifier = Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("share_pdf_local_theme_${entity.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Share,
+              contentDescription = "Partager le rapport PDF",
+              tint = MaterialTheme.colorScheme.primary,
+            )
+          }
+          IconButton(
             onClick = onExportPdf,
             modifier = Modifier
               .minimumInteractiveComponentSize()
@@ -208,8 +237,8 @@ fun LocalSavedThemeCard(
           ) {
             Icon(
               imageVector = Icons.Filled.PictureAsPdf,
-              contentDescription = "Exporter en PDF",
-              tint = MaterialTheme.colorScheme.primary,
+              contentDescription = "Enregistrer en PDF",
+              tint = MaterialTheme.colorScheme.secondary,
             )
           }
           IconButton(
@@ -307,8 +336,10 @@ fun ConsultLocalThemeDialog(
   entity: SavedThemeEntity,
   figuresByBinary: Map<String, GeomancyFigure>,
   onDismiss: () -> Unit,
+  onSaveNotes: (String) -> Unit,
   onOpenInStudio: () -> Unit,
   onExportPdf: () -> Unit,
+  onSharePdf: () -> Unit,
 ) {
   val codes = remember(entity.allHousesBinaryJoined) { entity.allHousesBinaryList() }
   val boardMap = remember(codes, figuresByBinary) {
@@ -323,6 +354,11 @@ fun ConsultLocalThemeDialog(
   val dateStr = remember(entity.createdAtMillis) {
     SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRENCH).format(Date(entity.createdAtMillis))
   }
+  var notesText by rememberSaveable(entity.id, entity.interpretationNotes) {
+    mutableStateOf(entity.interpretationNotes)
+  }
+  var inspectedHouse by remember { mutableStateOf<Int?>(null) }
+  val notesChanged = notesText.trim() != entity.interpretationNotes.trim()
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -361,8 +397,23 @@ fun ConsultLocalThemeDialog(
             targetPosition = entity.questionHouse,
             positionPrefix = "M",
             tagPrefix = "local_consult_house",
-            onSelectPosition = { _, _ -> },
+            onSelectPosition = { houseNum, _ -> inspectedHouse = houseNum },
           )
+          val focusNum = inspectedHouse
+          val focusFig = focusNum?.let { boardMap[it] }
+          if (focusNum != null && focusFig != null) {
+            Surface(
+              color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(
+                text = "M$focusNum : ${focusFig.traditionalName} (${focusFig.binaryCode}) — ${focusFig.houseRoles[focusNum] ?: focusFig.deepMeaning}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(10.dp),
+              )
+            }
+          }
         }
         Surface(
           color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -374,6 +425,30 @@ fun ConsultLocalThemeDialog(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(10.dp),
           )
+        }
+
+        HorizontalDivider()
+
+        OutlinedTextField(
+          value = notesText,
+          onValueChange = { if (it.length <= 4000) notesText = it },
+          label = { Text("Notes d'interprétation personnelles") },
+          placeholder = { Text("Notez vos interprétations, suites ou offrandes (Saraka)…") },
+          minLines = 3,
+          maxLines = 7,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("consult_local_notes_input"),
+        )
+        OutlinedButton(
+          onClick = { onSaveNotes(notesText) },
+          enabled = notesChanged,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("save_local_notes_button"),
+        ) {
+          Text("Enregistrer les notes locales")
         }
       }
     },
@@ -388,16 +463,24 @@ fun ConsultLocalThemeDialog(
       }
     },
     dismissButton = {
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(
+          onClick = onSharePdf,
+          modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag("dialog_share_local_theme_pdf"),
+        ) {
+          Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(modifier = Modifier.size(4.dp))
+          Text("Partager")
+        }
+        IconButton(
           onClick = onExportPdf,
           modifier = Modifier
             .minimumInteractiveComponentSize()
             .testTag("dialog_export_local_theme_pdf"),
         ) {
-          Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("PDF")
+          Icon(Icons.Filled.PictureAsPdf, contentDescription = "Enregistrer PDF", tint = MaterialTheme.colorScheme.primary)
         }
         TextButton(onClick = onDismiss) {
           Text("Fermer")

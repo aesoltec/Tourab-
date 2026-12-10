@@ -2,13 +2,14 @@ package com.example.ui
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.GeomancyCatalogRepository
-import com.example.data.local.GeomancyPdfExporter
 import com.example.data.local.SavedThemeEntity
 import com.example.data.local.SavedThemeRepository
+import com.example.data.local.buildThemePairFromCloudReading
+import com.example.data.local.buildThemePairFromMotherCodes
+import com.example.data.local.buildThemePairFromSavedEntity
 import com.example.data.remote.SavedReadingDoc
 import com.example.data.remote.UserGeomancyRepository
 import com.example.data.remote.UserProgressDoc
@@ -21,14 +22,11 @@ import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyHouse
 import com.example.domain.GeomancyInterpretation
 import com.example.domain.TaskinType
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
+import com.example.ui.components.SaveDestination
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -61,16 +59,7 @@ class GeomancyViewModel(
     )
 
   val userProgress: StateFlow<UiState<UserProgressDoc>> = userRepository.observeProgress(currentUserId)
-    .map<UserProgressDoc, UiState<UserProgressDoc>> { UiState.Success(it) }
-    .catch { error ->
-      val firestoreError = generateSequence(error) { it.cause }
-        .filterIsInstance<FirebaseFirestoreException>()
-        .firstOrNull()
-      if (firestoreError == null && error is CancellationException) throw error
-      val rootError = firestoreError ?: error
-      Log.w(TAG, "Error observing user progress", rootError)
-      emit(UiState.Error(rootError.localizedMessage ?: "Erreur de chargement du parcours"))
-    }
+    .asUiState(TAG, "Error observing user progress", "Erreur de chargement du parcours")
     .stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -78,16 +67,7 @@ class GeomancyViewModel(
     )
 
   val savedReadings: StateFlow<UiState<List<SavedReadingDoc>>> = userRepository.observeReadings(currentUserId)
-    .map<List<SavedReadingDoc>, UiState<List<SavedReadingDoc>>> { UiState.Success(it) }
-    .catch { error ->
-      val firestoreError = generateSequence(error) { it.cause }
-        .filterIsInstance<FirebaseFirestoreException>()
-        .firstOrNull()
-      if (firestoreError == null && error is CancellationException) throw error
-      val rootError = firestoreError ?: error
-      Log.w(TAG, "Error observing saved readings", rootError)
-      emit(UiState.Error(rootError.localizedMessage ?: "Erreur de chargement du journal"))
-    }
+    .asUiState(TAG, "Error observing saved readings", "Erreur de chargement du journal")
     .stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -211,16 +191,11 @@ class GeomancyViewModel(
     _activeThemeName.value = ""
   }
 
-  /**
-   * Tahlif al-Khatt (Al-Fulak al-Mashhun pp. 131, 145-146):
-   * Casts a confirmation chart using the 4 Awtad (M1, M4, M7, M10) as the new Mothers.
-   */
   fun castTahlifFromAwtad() {
     val chart = _activeChart.value ?: return
     val interp = _activeInterpretation.value ?: return
-    val awtadMothers = listOf(1, 4, 7, 10).map { chart.housesFigures.getValue(it) }
     castFromMothers(
-      mothers = awtadMothers,
+      mothers = ChartVariantMothersBuilder.awtadMothers(chart),
       question = "${interp.question} [Tahlif Awtad]",
       questionHouse = interp.questionHouse,
       method = CastingMethod.MANUAL,
@@ -228,25 +203,14 @@ class GeomancyViewModel(
     _statusMessage.value = "Thème de confirmation (Tahlif al-Awtad : M1, M4, M7, M10) généré."
   }
 
-  /**
-   * Tariqat al-Inqilab (Al-Fulak al-Mashhun p. 155):
-   * Casts a chart from (M1⊕M5, M2⊕M6, M3⊕M7, M4⊕M8), where M15 always yields Al-Jama'a (2222).
-   */
   fun castInqilabChart() {
     val chart = _activeChart.value ?: return
     val interp = _activeInterpretation.value ?: return
     val allFigures = figures.value
     if (allFigures.size < 16) return
     val byBinary = allFigures.associateBy { it.binaryCode }
-    val inqilabMothers = (1..4).map { idx ->
-      GeomancyEngine.copulate(
-        chart.housesFigures.getValue(idx),
-        chart.housesFigures.getValue(idx + 4),
-        byBinary,
-      )
-    }
     castFromMothers(
-      mothers = inqilabMothers,
+      mothers = ChartVariantMothersBuilder.inqilabMothers(chart, byBinary),
       question = "${interp.question} [Inqilab]",
       questionHouse = interp.questionHouse,
       method = CastingMethod.MANUAL,
@@ -254,21 +218,10 @@ class GeomancyViewModel(
     _statusMessage.value = "Thème d'Inqilab généré : le Juge M15 reflète Moussa / Al-Jama'a (2222)."
   }
 
-  /**
-   * Al-Fulak al-Mashhun (pp. 77-79, 304):
-   * Casts a synthesis chart using the 4 Pure Essences (Nar, Hawa', Ma', Turab) as new Mothers.
-   */
   fun castFourEssencesChart() {
     val interp = _activeInterpretation.value ?: return
-    val essences = interp.fourEssencesReport
-    val mothers = listOf(
-      essences.narAlNar,
-      essences.hawaAlHawa,
-      essences.maAlMa,
-      essences.turabAlTurab,
-    )
     castFromMothers(
-      mothers = mothers,
+      mothers = ChartVariantMothersBuilder.fourEssencesMothers(interp),
       question = "${interp.question} [4 Essences]",
       questionHouse = interp.questionHouse,
       method = CastingMethod.MANUAL,
@@ -276,16 +229,11 @@ class GeomancyViewModel(
     _statusMessage.value = "Thème des 4 Essences Pures (Nar, Hawa', Ma', Turab) généré."
   }
 
-  /**
-   * Bulugh al-Amal (Bab 40, p. 41):
-   * Casts an independent secondary theme using {M13, M10, M11, M14} as the 4 Mothers.
-   */
   fun castBulughSecondaryChart() {
     val chart = _activeChart.value ?: return
     val interp = _activeInterpretation.value ?: return
-    val secondaryMothers = listOf(13, 10, 11, 14).map { chart.housesFigures.getValue(it) }
     castFromMothers(
-      mothers = secondaryMothers,
+      mothers = ChartVariantMothersBuilder.bulughSecondaryMothers(chart),
       question = "${interp.question} [Bulugh M13·10·11·14]",
       questionHouse = interp.questionHouse,
       method = CastingMethod.MANUAL,
@@ -293,18 +241,102 @@ class GeomancyViewModel(
     _statusMessage.value = "Thème secondaire (Bulugh al-Amal : M13, M10, M11, M14) généré."
   }
 
-  fun saveActiveReading() {
+  fun saveActiveThemeWithDestination(
+    customTitle: String,
+    interpretationNotes: String,
+    destination: SaveDestination,
+  ) {
     val chart = _activeChart.value ?: return
     val interpretation = _activeInterpretation.value ?: return
-    val method = _activeCastingMethod.value
+    persistTheme(chart, interpretation, _activeCastingMethod.value, customTitle, interpretationNotes, destination)
+  }
+
+  fun saveShaklaMothersWithNotes(
+    mothers: List<GeomancyFigure>,
+    question: String,
+    questionHouse: Int,
+    customTitle: String,
+    interpretationNotes: String,
+    destination: SaveDestination,
+  ) {
+    val allFigures = figures.value
+    if (allFigures.size < 16 || mothers.size != 4) return
+    val byBinary = allFigures.associateBy { it.binaryCode }
+    val housesMap = houses.value.associateBy { it.number }
+    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+    val interp = GeomancyEngine.interpretChart(
+      chart = chart,
+      housesCatalog = housesMap,
+      figuresByBinary = byBinary,
+      question = question,
+      questionHouse = questionHouse,
+      taskin = _activeTaskin.value,
+    )
+    _activeCastingMethod.value = CastingMethod.MANUAL
+    _activeChart.value = chart
+    _activeInterpretation.value = interp
+    persistTheme(chart, interp, CastingMethod.MANUAL, customTitle, interpretationNotes, destination)
+  }
+
+  private fun persistTheme(
+    chart: GeomancyChart,
+    interpretation: GeomancyInterpretation,
+    method: CastingMethod,
+    customTitle: String,
+    interpretationNotes: String,
+    destination: SaveDestination,
+  ) {
+    val resolvedName = customTitle.trim().ifBlank {
+      interpretation.question.trim().ifBlank { "Thème M${interpretation.questionHouse}" }
+    }
     viewModelScope.launch {
-      _isSavingReading.value = true
-      val result = userRepository.saveReading(currentUserId, chart, interpretation, method)
-      _isSavingReading.value = false
-      _statusMessage.value = if (result.isSuccess) {
-        "Tirage enregistré dans votre Journal sacré."
+      if (destination == SaveDestination.LOCAL || destination == SaveDestination.BOTH) {
+        savedThemeRepository.saveTheme(
+          title = resolvedName,
+          chart = chart,
+          interpretation = interpretation,
+          method = method,
+          interpretationNotes = interpretationNotes,
+        )
+      }
+      var cloudError: String? = null
+      if (destination == SaveDestination.CLOUD || destination == SaveDestination.BOTH) {
+        _isSavingReading.value = true
+        val res = userRepository.saveReading(
+          userId = currentUserId,
+          chart = chart,
+          interpretation = interpretation,
+          castingMethod = method,
+          customTitle = resolvedName,
+          interpretationNotes = interpretationNotes,
+        )
+        _isSavingReading.value = false
+        if (res.isFailure) cloudError = res.exceptionOrNull()?.localizedMessage ?: "Échec Firestore."
+      }
+      _activeThemeName.value = resolvedName
+      _statusMessage.value = when {
+        destination == SaveDestination.LOCAL -> "Thème « $resolvedName » et notes enregistrés en local."
+        destination == SaveDestination.CLOUD && cloudError == null -> "Thème « $resolvedName » et notes enregistrés sur Firestore."
+        destination == SaveDestination.BOTH && cloudError == null -> "Thème « $resolvedName » enregistré en local et sur Firestore."
+        else -> "Sauvegarde locale OK, erreur Firestore : $cloudError"
+      }
+    }
+  }
+
+  fun updateLocalThemeNotes(themeId: Long, notes: String) {
+    viewModelScope.launch {
+      savedThemeRepository.updateNotes(themeId, notes)
+      _statusMessage.value = "Notes d'interprétation locales mises à jour."
+    }
+  }
+
+  fun updateCloudReadingNotes(readingId: String, title: String, question: String, notes: String) {
+    viewModelScope.launch {
+      val res = userRepository.updateReadingNotes(currentUserId, readingId, title, question, notes)
+      _statusMessage.value = if (res.isSuccess) {
+        "Notes mises à jour dans Firestore."
       } else {
-        result.exceptionOrNull()?.localizedMessage ?: "Impossible d'enregistrer le tirage."
+        res.exceptionOrNull()?.localizedMessage ?: "Impossible de mettre à jour les notes Firestore."
       }
     }
   }
@@ -324,32 +356,21 @@ class GeomancyViewModel(
     val byBinary = allFigures.associateBy { it.binaryCode }
     val mothers = doc.mothersBinary.mapNotNull { byBinary[it] }
     if (mothers.size == 4) {
+      val taskin = TaskinType.entries.firstOrNull { it.name == doc.taskinName }
+        ?: TaskinType.WEST_AFRICAN_BAMANANKAN
+      _activeTaskin.value = taskin
       castFromMothers(
         mothers = mothers,
         question = doc.question,
         questionHouse = doc.questionHouse.toInt(),
         method = CastingMethod.fromName(doc.castingMethod),
       )
+      _activeThemeName.value = doc.title.ifBlank { doc.question }
     }
   }
 
-  fun saveActiveThemeLocally(customName: String) {
-    val chart = _activeChart.value ?: return
-    val interpretation = _activeInterpretation.value ?: return
-    val method = _activeCastingMethod.value
-    val resolvedName = customName.trim().ifBlank {
-      interpretation.question.trim().ifBlank { "Thème M${interpretation.questionHouse}" }
-    }
-    viewModelScope.launch {
-      savedThemeRepository.saveTheme(
-        title = resolvedName,
-        chart = chart,
-        interpretation = interpretation,
-        method = method,
-      )
-      _activeThemeName.value = resolvedName
-      _statusMessage.value = "Thème « $resolvedName » enregistré dans la base locale."
-    }
+  fun saveActiveThemeLocally(customName: String, interpretationNotes: String = "") {
+    saveActiveThemeWithDestination(customName, interpretationNotes, SaveDestination.LOCAL)
   }
 
   fun renameLocalTheme(themeId: Long, newTitle: String) {
@@ -370,28 +391,8 @@ class GeomancyViewModel(
 
   fun buildLocalThemeChartAndInterpretation(
     entity: SavedThemeEntity,
-  ): Pair<GeomancyChart, GeomancyInterpretation>? {
-    val allFigures = figures.value
-    val allHouses = houses.value
-    val motherCodes = entity.mothersBinaryList()
-    if (allFigures.size < 16 || motherCodes.size != 4) return null
-    val byBinary = allFigures.associateBy { it.binaryCode }
-    val mothers = motherCodes.mapNotNull { byBinary[it] }
-    if (mothers.size != 4) return null
-    val housesMap = allHouses.associateBy { it.number }
-    val taskin = TaskinType.entries.firstOrNull { it.name == entity.taskinName }
-      ?: TaskinType.WEST_AFRICAN_BAMANANKAN
-    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
-    val interp = GeomancyEngine.interpretChart(
-      chart = chart,
-      housesCatalog = housesMap,
-      figuresByBinary = byBinary,
-      question = entity.question,
-      questionHouse = entity.questionHouse,
-      taskin = taskin,
-    )
-    return chart to interp
-  }
+  ): Pair<GeomancyChart, GeomancyInterpretation>? =
+    buildThemePairFromSavedEntity(entity, figures.value, houses.value)
 
   fun reopenLocalTheme(entity: SavedThemeEntity) {
     val allFigures = figures.value
@@ -400,69 +401,67 @@ class GeomancyViewModel(
     val byBinary = allFigures.associateBy { it.binaryCode }
     val mothers = motherCodes.mapNotNull { byBinary[it] }
     if (mothers.size == 4) {
-      val taskin = TaskinType.entries.firstOrNull { it.name == entity.taskinName }
+      _activeTaskin.value = TaskinType.entries.firstOrNull { it.name == entity.taskinName }
         ?: TaskinType.WEST_AFRICAN_BAMANANKAN
-      _activeTaskin.value = taskin
-      castFromMothers(
-        mothers = mothers,
-        question = entity.question,
-        questionHouse = entity.questionHouse,
-        method = CastingMethod.fromName(entity.castingMethod),
-      )
+      castFromMothers(mothers, entity.question, entity.questionHouse, CastingMethod.fromName(entity.castingMethod))
       _activeThemeName.value = entity.title
     }
   }
 
   fun exportActiveThemePdf(context: Context, uri: Uri, themeTitle: String = "") {
     val chart = _activeChart.value ?: return
-    val interpretation = _activeInterpretation.value ?: return
-    val housesSnapshot = houses.value
-    val resolvedTitle = themeTitle.trim()
-      .ifBlank { _activeThemeName.value }
-      .ifBlank { interpretation.question.ifBlank { "Thème Géomantique" } }
-    val appContext = context.applicationContext
-    viewModelScope.launch {
-      _isExportingPdf.value = true
-      val result = GeomancyPdfExporter.exportChartPdfToUri(
-        context = appContext,
-        uri = uri,
-        themeTitle = resolvedTitle,
-        chart = chart,
-        interpretation = interpretation,
-        houses = housesSnapshot,
-      )
-      _isExportingPdf.value = false
-      _statusMessage.value = if (result.isSuccess) {
-        "PDF exporté avec succès."
-      } else {
-        result.exceptionOrNull()?.localizedMessage ?: "Échec de l'export PDF."
-      }
-    }
+    val interp = _activeInterpretation.value ?: return
+    dispatchSavePdf(context, uri, resolveActivePdfTitle(themeTitle, interp), chart, interp, System.currentTimeMillis(), "", "PDF exporté avec succès.")
+  }
+
+  fun shareActiveThemePdf(context: Context, themeTitle: String = "") {
+    val chart = _activeChart.value ?: return
+    val interp = _activeInterpretation.value ?: return
+    dispatchSharePdf(context, resolveActivePdfTitle(themeTitle, interp), chart, interp, System.currentTimeMillis(), "")
   }
 
   fun exportLocalThemePdf(context: Context, uri: Uri, entity: SavedThemeEntity) {
-    val pair = buildLocalThemeChartAndInterpretation(entity) ?: return
-    val housesSnapshot = houses.value
-    val appContext = context.applicationContext
-    viewModelScope.launch {
-      _isExportingPdf.value = true
-      val result = GeomancyPdfExporter.exportChartPdfToUri(
-        context = appContext,
-        uri = uri,
-        themeTitle = entity.title,
-        chart = pair.first,
-        interpretation = pair.second,
-        houses = housesSnapshot,
-        timestampMillis = entity.createdAtMillis,
-      )
-      _isExportingPdf.value = false
-      _statusMessage.value = if (result.isSuccess) {
-        "PDF « ${entity.title} » exporté."
-      } else {
-        result.exceptionOrNull()?.localizedMessage ?: "Échec de l'export PDF."
-      }
-    }
+    val (chart, interp) = buildLocalThemeChartAndInterpretation(entity) ?: return
+    dispatchSavePdf(context, uri, entity.title, chart, interp, entity.createdAtMillis, entity.interpretationNotes, "PDF « ${entity.title} » exporté.")
   }
+
+  fun shareLocalThemePdf(context: Context, entity: SavedThemeEntity) {
+    val (chart, interp) = buildLocalThemeChartAndInterpretation(entity) ?: return
+    dispatchSharePdf(context, entity.title, chart, interp, entity.createdAtMillis, entity.interpretationNotes)
+  }
+
+  fun exportCloudReadingPdf(context: Context, uri: Uri, reading: SavedReadingDoc) {
+    val (chart, interp) = buildThemePairFromCloudReading(reading, figures.value, houses.value) ?: return
+    val title = reading.title.ifBlank { reading.question }.ifBlank { "Thème Cloud" }
+    val ts = reading.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+    dispatchSavePdf(context, uri, title, chart, interp, ts, reading.interpretationNotes, "PDF « $title » exporté.")
+  }
+
+  fun shareCloudReadingPdf(context: Context, reading: SavedReadingDoc) {
+    val (chart, interp) = buildThemePairFromCloudReading(reading, figures.value, houses.value) ?: return
+    val title = reading.title.ifBlank { reading.question }.ifBlank { "Thème Cloud" }
+    val ts = reading.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+    dispatchSharePdf(context, title, chart, interp, ts, reading.interpretationNotes)
+  }
+
+  fun exportShaklaMothersPdf(context: Context, uri: Uri, mothers: List<GeomancyFigure>, title: String, question: String, questionHouse: Int) {
+    val (chart, interp) = buildThemePairFromMotherCodes(mothers.map { it.binaryCode }, question, questionHouse, _activeTaskin.value.name, figures.value, houses.value) ?: return
+    dispatchSavePdf(context, uri, title, chart, interp, System.currentTimeMillis(), "", "Rapport PDF « $title » exporté.")
+  }
+
+  fun shareShaklaMothersPdf(context: Context, mothers: List<GeomancyFigure>, title: String, question: String, questionHouse: Int) {
+    val (chart, interp) = buildThemePairFromMotherCodes(mothers.map { it.binaryCode }, question, questionHouse, _activeTaskin.value.name, figures.value, houses.value) ?: return
+    dispatchSharePdf(context, title, chart, interp, System.currentTimeMillis(), "")
+  }
+
+  private fun dispatchSavePdf(context: Context, uri: Uri, title: String, chart: GeomancyChart, interp: GeomancyInterpretation, ts: Long, notes: String, msg: String) =
+    GeomancyPdfActions.launchSavePdf(viewModelScope, _isExportingPdf, _statusMessage, context, uri, title, chart, interp, houses.value, ts, notes, msg)
+
+  private fun dispatchSharePdf(context: Context, title: String, chart: GeomancyChart, interp: GeomancyInterpretation, ts: Long, notes: String) =
+    GeomancyPdfActions.launchSharePdf(viewModelScope, _isExportingPdf, _statusMessage, context, title, chart, interp, houses.value, ts, notes)
+
+  private fun resolveActivePdfTitle(themeTitle: String, interpretation: GeomancyInterpretation): String =
+    themeTitle.trim().ifBlank { _activeThemeName.value }.ifBlank { interpretation.question.ifBlank { "Thème Géomantique" } }
 
   fun completeModule(module: AcademyModule) {
     viewModelScope.launch {

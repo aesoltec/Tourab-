@@ -60,6 +60,10 @@
           "type": "string",
           "description": "Owner UID."
         },
+        "title": {
+          "type": "string",
+          "description": "User-given title for the saved 16-house reading."
+        },
         "question": {
           "type": "string",
           "description": "Question or intention of the consultation."
@@ -67,6 +71,10 @@
         "questionHouse": {
           "type": "integer",
           "description": "Target geomantic house (1..12) for the consultation."
+        },
+        "taskinName": {
+          "type": "string",
+          "description": "Taskin reading order identifier used for this theme."
         },
         "castingMethod": {
           "type": "string",
@@ -76,6 +84,10 @@
         "mothersBinary": {
           "type": "array",
           "description": "4 binary codes (each 4 chars of '1' and '2') representing M1..M4."
+        },
+        "allHousesBinary": {
+          "type": "array",
+          "description": "All 16 binary codes representing houses M1..M16."
         },
         "judgeName": {
           "type": "string",
@@ -92,6 +104,10 @@
         "summaryVerdict": {
           "type": "string",
           "description": "Synthesized West African geomantic interpretation."
+        },
+        "interpretationNotes": {
+          "type": "string",
+          "description": "Personal interpretation notes authored by the user."
         },
         "createdAt": {
           "type": "string",
