@@ -402,11 +402,21 @@ object GeomancyPdfExporter {
         "Nutq : ${interpretation.nazarNutqReport.nutq.traditionalName}, " +
         "Ittisal : ${interpretation.nazarNutqReport.ittisal.traditionalName}, " +
         "Infisal : ${interpretation.nazarNutqReport.infisal.traditionalName}.",
-      "7. Estimation du temps & Face Cachée" to "${interpretation.muddaEstimation} ${interpretation.batinSummary}",
-      "8. Témoins, Juge & Répétitions" to
+      "7. Synthèses Shakla & Portrait (Sifat)" to buildString {
+        val syn = interpretation.shaklaSynthesis
+        val portrait = syn.dominantOpenElementPortrait
+        val profile = com.example.domain.ShaklaPortraitsCatalog.forBinary(portrait.binaryCode)
+        append("Quarts élémentaires (mxAB1..4) : Feu ${syn.feuBranch.mxAB.traditionalName}, ")
+        append("Air ${syn.airBranch.mxAB.traditionalName}, Eau ${syn.eauBranch.mxAB.traditionalName}, ")
+        append("Terre ${syn.terreBranch.mxAB.traditionalName} (Cascade M1–16 = ${syn.cascadeFinal16.traditionalName}). ")
+        append("Awtad : ${syn.awtad.traditionalName} • Aqibat al-Raml : ${syn.aqibatAlRaml.traditionalName} • ")
+        append("Portrait dominant : ${portrait.traditionalName} (${portrait.binaryCode}) — ${profile.personAppearance}")
+      },
+      "8. Estimation du temps & Face Cachée" to "${interpretation.muddaEstimation} ${interpretation.batinSummary}",
+      "9. Témoins, Juge & Répétitions" to
         "${interpretation.witnessesAndJudgeSynthesis} " +
         interpretation.passationsInsights.take(2).joinToString(" "),
-      "9. Conseil pratique & Aumône (Saraka)" to
+      "10. Conseil pratique & Aumône (Saraka)" to
         "${interpretation.traditionalAdvice}\n${interpretation.recommendedSacrifice}",
     )
 

@@ -270,6 +270,8 @@ private fun AuthenticatedGeomancyShell(
             onCastManual = { mothers, q, house -> viewModel.castFromMothers(mothers, q, house) },
             onCastTahlif = viewModel::castTahlifFromAwtad,
             onCastInqilab = viewModel::castInqilabChart,
+            onCastFourEssences = viewModel::castFourEssencesChart,
+            onCastBulughSecondary = viewModel::castBulughSecondaryChart,
             onSaveReading = viewModel::saveActiveReading,
             onSaveLocalTheme = viewModel::saveActiveThemeLocally,
             onExportPdf = { suggestedName -> activePdfLauncher.launch(suggestedName) },

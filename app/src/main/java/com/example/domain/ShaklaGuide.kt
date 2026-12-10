@@ -180,6 +180,17 @@ object ShaklaGuide {
         "• Réunit sens symbolique, vitesse d'exécution, niveau de discrétion et conseil concret dans une seule lecture cohérente.",
       ),
     ),
+    ShaklaConceptSection(
+      id = "shakla_synthesis_methods",
+      question = "8. Quelles sont les Shaklas de synthèse originales pour décrire une personne ou une chose ?",
+      shortAnswer = "Combiner toutes les 16 maisons donne toujours M16 (car M1⊕…⊕M15 = Moussa 2222) ; les manuscrits emploient donc des extractions sélectives.",
+      details = listOf(
+        "• Théorème de la cascade M1–M16 : si l'on combine par paires élémentaires Feu mxAB1 = (M1⊕M5)⊕(M9⊕M13), Air mxAB2 = (M2⊕M6)⊕(M10⊕M14), Eau mxAB3 = (M3⊕M7)⊕(M11⊕M15), Terre mxAB4 = (M4⊕M8)⊕(M12⊕M16), puis mxc1⊕mxc2 (ou la parité de chaque rangée sur les 16 maisons), on retrouve mathématiquement toujours M16 — car M1⊕…⊕M15 = 2222 (Moussa). En revanche, les 4 sommes élémentaires partielles mxAB1..4 restent distinctes et très instructives !",
+        "• Portrait par Éléments Ouverts (Ṣifat al-Maṭlūb — Al-Fulak p. 246) : on compte combien de rangées restent ouvertes (1 pt) dans M1..M15 pour chaque élément ; tout rang ≥ 8/15 s'ouvre à 1 pt, révélant la Shakla qui décrit la personne ou l'objet.",
+        "• 4 Essences Pures (Manbaʿ / Al-Fulak pp. 77–79, 304) : Nār (Feu de 1,5,9,13), Hawāʾ (Air de 2,6,10,14), Māʾ (Eau de 3,7,11,15), Turāb (Terre de 4,8,12,16) + leur synthèse (Nār⊕Hawāʾ)⊕(Māʾ⊕Turāb).",
+        "• Autres Shaklas canoniques : Silsila diagonale (M1[1], M2[2], M3[3], M4[4]), Awtād (M1⊕M4⊕M7⊕M10), Mā Yālī (M2⊕M5⊕M8⊕M11), Sawāqiṭ (M3⊕M6⊕M9⊕M12), Afrād (maisons impaires) vs Azwāj (maisons paires), ʿĀqibat al-Raml ((M1⊕M12)⊕(M8⊕M9)), ʿĀqibat al-Sāʾil ((M1⊕M7)⊕(M5⊕M10)), Basīṭ/Murakkab et Dāʾirat al-Raml (4 triangles directionnels : Est Feu, Nord Eau, Sud Terre, Ouest Air).",
+      ),
+    ),
   )
 
   val chartInfluenceRules: List<ShaklaChartInfluenceRule> = listOf(
@@ -218,6 +229,12 @@ object ShaklaGuide {
       title = "6. Témoins, Juge (M15) et 4 Actions cachées",
       rule = "Les Témoins (M13 passé/causes, M14 futur/tendance), le Juge M15 (toujours pair : 4, 6 ou 8 pts) et les 4 Transformations éclairent le verdict final.",
       concreteExample = "Si le Juge pèse 8 points (Moussa), le résultat implique un accord collectif ou large ; si la figure cherchée manque dans le thème, on observe ses 4 transformations (Nazar, Nutq, Ittisal, Infisal) et le Batin caché.",
+    ),
+    ShaklaChartInfluenceRule(
+      id = "person_object_sifat",
+      title = "7. Décrire une personne ou une chose (Ṣifāt al-Insān & Naʿt al-Ashyāʾ)",
+      rule = "Chaque Shakla décrit une morphologie, un caractère, un métier, ainsi qu'une forme d'objet, couleur, matière et direction.",
+      concreteExample = "Le Portrait par Éléments Ouverts (Al-Fulak p. 246), Awtād (M1⊕M4⊕M7⊕M10) ou M7 donnent la figure descriptive : par ex. Albayada (2212) indique un teint clair, calme, ou un objet blanc/argenté au Nord ; Djanfa Almami (1121) indique une stature élancée, énergique, ou un objet long/tranchant à l'Est.",
     ),
   )
 
@@ -444,6 +461,21 @@ object ShaklaGuide {
         "Si la figure cherchée manque dans le thème visible, elle s'observe via ses transformations ou le Batin.",
       ),
     ),
+    ShaklaChapter(
+      id = "shakla_9",
+      order = 9,
+      level = ShaklaLevel.MAITRE,
+      title = "Shaklas de Synthèse & Description (Personne / Chose)",
+      coreRule = "M1⊕…⊕M15 donne toujours Moussa (2222), donc combiner toutes les 16 maisons redonne M16 ; les maîtres utilisent les 4 quarts mxAB1..4, les 4 Essences, Awtād, Afrād/Azwāj et le Portrait d'Al-Fulak (p. 246).",
+      explanation = "Si l'on additionne en cascade les 4 groupes élémentaires — Feu (M1,5,9,13 → mxAB1), Air (M2,6,10,14 → mxAB2), Eau (M3,7,11,15 → mxAB3) et Terre (M4,8,12,16 → mxAB4) — les résultats intermédiaires mxAB1..4, mxc1 et mxc2 sont uniques à chaque thème. En revanche, leur réunion finale F = mxc1⊕mxc2 (comme la somme des rangées des 16 maisons) retombe toujours sur M16 car M1⊕…⊕M15 = 2222. Pour obtenir une véritable Shakla de description (personne ou objet), les traités emploient : le Portrait par Éléments Ouverts (compter les rangs à 1 pt ≥ 8/15), les 4 Essences Pures (Nār, Hawāʾ, Māʾ, Turāb), Awtād (M1⊕M4⊕M7⊕M10), Silsila diagonale, Afrād vs Azwāj, et ʿĀqibat al-Raml.",
+      everydayExample = "Si la rangée Feu s'ouvre 10 fois/15, Air 6/15, Eau 9/15 et Terre 5/15, on obtient 1-2-1-2 (Ngansa) pour décrire la personne ou l'objet.",
+      exampleBinary = "1212",
+      keyTakeaways = listOf(
+        "M1⊕…⊕M15 = Moussa (2222) pour tout thème valide ; donc F(M1..M16) ≡ M16.",
+        "Les 4 quarts élémentaires mxAB1..4, les 4 Essences, Awtād, Silsila et Afrād/Azwāj produisent de vraies synthèses distinctes.",
+        "Chaque Shakla finale décrit précisément l'apparence physique, le caractère, la forme de l'objet, sa matière et sa direction.",
+      ),
+    ),
   )
 
   val quizQuestions: List<QuizQuestion> = listOf(
@@ -550,6 +582,32 @@ object ShaklaGuide {
       correctIndex = 0,
       explanation = "Les 12 Tasakîn organisent tous les 16 Shaklas : Al-Mudda calcule les durées et Abdah Calculé / Al-Abda éclairent quantités et objets cachés.",
       figureBinaryHint = "2222",
+    ),
+    QuizQuestion(
+      id = "sq_9",
+      prompt = "Que donne toujours la somme XOR de toutes les 16 maisons (M1⊕…⊕M16), ou la cascade complète mxAB1⊕mxAB2⊕mxAB3⊕mxAB4 ?",
+      options = listOf(
+        "Toujours la figure Moussa (2222) pour M1..M15, donc M16 (la Sentence) pour M1..M16",
+        "Toujours la figure Tariki (1111)",
+        "Une figure complètement indépendante de M16",
+        "Un nombre impair impossible à placer en M15",
+      ),
+      correctIndex = 0,
+      explanation = "Par construction (M9..M15 sont les sommes de M1..M8), M1⊕…⊕M15 s'annule toujours en 2222 (Moussa), laissant F = M16 ! D'où l'intérêt des 4 quarts partiels mxAB1..4 et des extractions sélectives (Awtād, Essences, Silsila).",
+      figureBinaryHint = "2222",
+    ),
+    QuizQuestion(
+      id = "sq_10",
+      prompt = "Comment Al-Fulak al-Mashhun (p. 246) extrait-il la Shakla Portrait d'une personne ou d'un objet sans annulation ?",
+      options = listOf(
+        "En comptant le nombre d'étages ouverts (1 point) sur chaque rangée à travers le thème (≥ 8/15 → 1 pt)",
+        "En prenant uniquement la dernière lettre de la question",
+        "En divisant M16 par 4",
+        "En utilisant seulement les figures Djinns",
+      ),
+      correctIndex = 0,
+      explanation = "Compter combien de maisons ouvrent à 1 point sur les lignes Feu, Air, Eau et Terre (seuil majoritaire) peut produire n'importe laquelle des 16 Shaklas pour décrire la personne ou la chose.",
+      figureBinaryHint = "2212",
     ),
   )
 }

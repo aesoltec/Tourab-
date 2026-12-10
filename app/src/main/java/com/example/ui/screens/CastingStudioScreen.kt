@@ -81,6 +81,7 @@ import com.example.domain.ThemeCalculator
 import com.example.ui.components.ElementPill
 import com.example.ui.components.GeomancyFigureGlyph
 import com.example.ui.components.NaturePill
+import com.example.ui.components.ShaklaSynthesisCard
 import com.example.ui.components.StandardNaturePill
 import com.example.ui.components.TakhtBoard8422
 import com.example.ui.components.formatDotComposition
@@ -103,6 +104,8 @@ fun CastingStudioScreen(
   onCastManual: (List<GeomancyFigure>, String, Int) -> Unit,
   onCastTahlif: () -> Unit,
   onCastInqilab: () -> Unit,
+  onCastFourEssences: () -> Unit,
+  onCastBulughSecondary: () -> Unit,
   onSaveReading: () -> Unit,
   onSaveLocalTheme: (String) -> Unit,
   onExportPdf: (String) -> Unit,
@@ -282,6 +285,17 @@ fun CastingStudioScreen(
           onInspectHouse = { houseNum -> inspectedHouse = houseNum },
           onCastTahlif = onCastTahlif,
           onCastInqilab = onCastInqilab,
+        )
+      }
+
+      item {
+        ShaklaSynthesisCard(
+          chart = activeChart,
+          figures = figures,
+          fourEssences = activeInterpretation.fourEssencesReport,
+          synthesis = activeInterpretation.shaklaSynthesis,
+          onCastFourEssences = onCastFourEssences,
+          onCastBulughSecondary = onCastBulughSecondary,
         )
       }
 

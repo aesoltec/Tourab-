@@ -375,6 +375,7 @@ object GeomancyEngine {
     val sidqReport = computeSidqAlRaml(chart, figuresByBinary)
     val nazarNutqReport = computeNazarNutq(mq, figuresByBinary)
     val fourEssences = computeFourEssences(chart, figuresByBinary)
+    val shaklaSynthesis = ShaklaSynthesisEngine.compute(chart, figuresByBinary, fourEssences)
     val (batinMap, batinSummary) = computeBatinAlTakht(chart, taskin, figuresByBinary)
     val muddaEstimation = computeMuddaEstimation(targetHouse, mq, judge)
     val (aspectTitle, aspectDesc) = TaskinAnalyzer.aspectBetween(1, targetHouse)
@@ -521,6 +522,7 @@ object GeomancyEngine {
       sidqReport = sidqReport,
       nazarNutqReport = nazarNutqReport,
       fourEssencesReport = fourEssences,
+      shaklaSynthesis = shaklaSynthesis,
       batinSummary = batinSummary,
       batinHouses = batinMap,
       muddaEstimation = muddaEstimation,

@@ -66,7 +66,7 @@ import com.example.ui.theme.FavorableColor
 private enum class ShaklaCardTab(val label: String, val tag: String) {
   METHODE("Méthode & Thème", "shakla_mode_foundations"),
   CATALOGUE("16 Shaklas", "shakla_mode_catalog"),
-  COURS("Formation (8)", "shakla_mode_lessons"),
+  COURS("Formation (9)", "shakla_mode_lessons"),
   ATELIER("Atelier", "shakla_mode_lab"),
   QUIZ("Quiz", "shakla_mode_quiz"),
 }
@@ -577,6 +577,11 @@ private fun ShaklaLabContent(
             "Miroir haut↔bas : ${GeomanticFigure.fromBinaryCode(profile.mirrorBinary).traditionalName} (${profile.mirrorBinary}) • Contraire : ${GeomanticFigure.fromBinaryCode(profile.oppositeBinary).traditionalName} (${profile.oppositeBinary})."
           },
         )
+        val portrait = remember(profile.standardFigure.binaryCode) {
+          com.example.domain.ShaklaPortraitsCatalog.forBinary(profile.standardFigure.binaryCode)
+        }
+        ShaklaFactRow("Portrait Personne (Ṣifāt)", "${portrait.personAppearance} ${portrait.personCharacterAndRole}")
+        ShaklaFactRow("Objet & Direction (Naʿt)", "${portrait.objectFormAndMaterial} ${portrait.naturePlaceDirection}")
       }
     }
 

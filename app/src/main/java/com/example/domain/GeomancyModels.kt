@@ -176,6 +176,7 @@ data class GeomancyInterpretation(
   val sidqReport: SidqAlRamlReport,
   val nazarNutqReport: NazarNutqReport,
   val fourEssencesReport: FourEssencesReport,
+  val shaklaSynthesis: ShaklaSynthesisReport,
   val batinSummary: String,
   val batinHouses: Map<Int, GeomancyFigure>,
   val muddaEstimation: String,

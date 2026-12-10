@@ -212,7 +212,7 @@ fun ShaklaFoundationsAndThemeContent(
           .clickable { onOpenCourse() },
       ) {
         Text(
-          text = "Suivre la formation (8 cours) →",
+          text = "Suivre la formation (9 cours) →",
           style = MaterialTheme.typography.labelMedium,
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.primary,
@@ -328,9 +328,17 @@ fun ShaklaSixteenCatalogContent(
             color = MaterialTheme.colorScheme.secondary,
             fontWeight = FontWeight.SemiBold,
           )
+          val portrait = remember(std.binaryCode) {
+            com.example.domain.ShaklaPortraitsCatalog.forBinary(std.binaryCode)
+          }
           Text(
             text = "Sur le thème : ${profile.chartInfluenceSummary}",
             style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            text = "Personne / Chose : ${portrait.personAppearance} • ${portrait.objectFormAndMaterial}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

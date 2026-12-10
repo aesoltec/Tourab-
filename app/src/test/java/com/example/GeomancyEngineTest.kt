@@ -266,18 +266,18 @@ class GeomancyEngineTest {
 
     // Foundations, chart influence rules & all 16 Shaklas
     assertEquals(16, com.example.domain.ShaklaGuide.TOTAL_SHAKLAS)
-    assertEquals(7, com.example.domain.ShaklaGuide.foundationSections.size)
+    assertEquals(8, com.example.domain.ShaklaGuide.foundationSections.size)
     assertTrue(com.example.domain.ShaklaGuide.foundationSections.all { it.shortAnswer.isNotBlank() && it.details.isNotEmpty() })
-    assertEquals(6, com.example.domain.ShaklaGuide.chartInfluenceRules.size)
+    assertEquals(7, com.example.domain.ShaklaGuide.chartInfluenceRules.size)
     assertTrue(com.example.domain.ShaklaGuide.chartInfluenceRules.all { it.rule.isNotBlank() && it.concreteExample.isNotBlank() })
     val catalogProfiles = com.example.domain.ShaklaGuide.allSixteenProfiles()
     assertEquals(16, catalogProfiles.size)
     assertTrue(catalogProfiles.all { it.chartInfluenceSummary.isNotBlank() && it.recommendedTaskinUse.isNotBlank() })
 
     // Curriculum & Quiz
-    assertEquals(8, com.example.domain.ShaklaGuide.chapters.size)
+    assertEquals(9, com.example.domain.ShaklaGuide.chapters.size)
     assertTrue(com.example.domain.ShaklaGuide.chapters.all { it.keyTakeaways.isNotEmpty() && it.exampleBinary.length == 4 })
-    assertEquals(8, com.example.domain.ShaklaGuide.quizQuestions.size)
+    assertEquals(10, com.example.domain.ShaklaGuide.quizQuestions.size)
     assertTrue(com.example.domain.ShaklaGuide.quizQuestions.all { it.correctIndex in it.options.indices })
   }
 
@@ -396,5 +396,51 @@ class GeomancyEngineTest {
     assertEquals(16, chart.housesFigures.size)
     assertEquals(16, mizan.maleCount + mizan.femaleCount)
     assertEquals(16, mizan.humanCount + mizan.djinnCount)
+  }
+
+  @Test
+  fun shaklaSynthesisEngineProvesCascadeTheoremAndComputesAllClassicalShaklasAndPortraits() {
+    val figures = buildAll16Figures()
+    val byBinary = figures.associateBy { it.binaryCode }
+    val allPortraits = com.example.domain.ShaklaPortraitsCatalog.allSixteen()
+    assertEquals(16, allPortraits.size)
+    assertTrue(allPortraits.all {
+      it.personAppearance.isNotBlank() &&
+        it.personCharacterAndRole.isNotBlank() &&
+        it.objectFormAndMaterial.isNotBlank() &&
+        it.naturePlaceDirection.isNotBlank()
+    })
+
+    val distinctPortraitsObserved = mutableSetOf<String>()
+    repeat(15) {
+      val mothers = GeomancyEngine.generateRandomMothers(figures)
+      val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+      val fourEssences = GeomancyEngine.computeFourEssences(chart, byBinary)
+      val syn = com.example.domain.ShaklaSynthesisEngine.compute(chart, byBinary, fourEssences)
+
+      // Algebraic theorem: M1⊕..⊕M15 = Moussa (2222) and full 16-house cascade == row parity == M16
+      assertEquals("2222", syn.sum15Check.binaryCode)
+      assertEquals(chart.sentence.binaryCode, syn.cascadeFinal16.binaryCode)
+      assertEquals(chart.sentence.binaryCode, syn.rowParity16Figure.binaryCode)
+      assertEquals(4, syn.rowDotTotals16.size)
+      assertEquals(4, syn.openDotCounts15.size)
+      assertEquals(4, syn.openDotCounts16.size)
+
+      // Afrad ⊕ Azwaj == M16
+      assertEquals(
+        chart.sentence.binaryCode,
+        GeomancyEngine.copulate(syn.afrad, syn.azwaj, byBinary).binaryCode,
+      )
+
+      // Sub-chart mothers are valid 4-element lists
+      assertEquals(4, syn.inqilabQuartet.size)
+      assertEquals(4, syn.bulughSecondaryMothers.size)
+
+      distinctPortraitsObserved += syn.dominantOpenElementPortrait.binaryCode
+      distinctPortraitsObserved += syn.awtad.binaryCode
+      distinctPortraitsObserved += syn.aqibatAlRaml.binaryCode
+      distinctPortraitsObserved += syn.silsilaMothersDiag.binaryCode
+    }
+    assertTrue("Classical syntheses must produce varied figures across charts", distinctPortraitsObserved.size >= 5)
   }
 }

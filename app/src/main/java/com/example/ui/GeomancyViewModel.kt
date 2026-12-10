@@ -254,6 +254,45 @@ class GeomancyViewModel(
     _statusMessage.value = "Thème d'Inqilab généré : le Juge M15 reflète Moussa / Al-Jama'a (2222)."
   }
 
+  /**
+   * Al-Fulak al-Mashhun (pp. 77-79, 304):
+   * Casts a synthesis chart using the 4 Pure Essences (Nar, Hawa', Ma', Turab) as new Mothers.
+   */
+  fun castFourEssencesChart() {
+    val interp = _activeInterpretation.value ?: return
+    val essences = interp.fourEssencesReport
+    val mothers = listOf(
+      essences.narAlNar,
+      essences.hawaAlHawa,
+      essences.maAlMa,
+      essences.turabAlTurab,
+    )
+    castFromMothers(
+      mothers = mothers,
+      question = "${interp.question} [4 Essences]",
+      questionHouse = interp.questionHouse,
+      method = CastingMethod.MANUAL,
+    )
+    _statusMessage.value = "Thème des 4 Essences Pures (Nar, Hawa', Ma', Turab) généré."
+  }
+
+  /**
+   * Bulugh al-Amal (Bab 40, p. 41):
+   * Casts an independent secondary theme using {M13, M10, M11, M14} as the 4 Mothers.
+   */
+  fun castBulughSecondaryChart() {
+    val chart = _activeChart.value ?: return
+    val interp = _activeInterpretation.value ?: return
+    val secondaryMothers = listOf(13, 10, 11, 14).map { chart.housesFigures.getValue(it) }
+    castFromMothers(
+      mothers = secondaryMothers,
+      question = "${interp.question} [Bulugh M13·10·11·14]",
+      questionHouse = interp.questionHouse,
+      method = CastingMethod.MANUAL,
+    )
+    _statusMessage.value = "Thème secondaire (Bulugh al-Amal : M13, M10, M11, M14) généré."
+  }
+
   fun saveActiveReading() {
     val chart = _activeChart.value ?: return
     val interpretation = _activeInterpretation.value ?: return
