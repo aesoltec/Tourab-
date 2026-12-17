@@ -609,4 +609,110 @@ class GeomancyEngineTest {
     assertEquals(null, com.example.domain.SakiraEngine.computeCustomSelection(listOf(2, 4), chart, byBinary))
     assertEquals(null, com.example.domain.SakiraEngine.computeCustomSelection(listOf(1, 3, 7), chart, byBinary))
   }
+
+  @Test
+  fun synastryEngineComputesUnionChartMatchesAndCombinedElements() {
+    val figures = buildAll16Figures()
+    val byBinary = figures.associateBy { it.binaryCode }
+    val mothersA = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val mothersB = listOf("1222", "2211", "2112", "1111").map { byBinary.getValue(it) }
+
+    val report = com.example.domain.GeomancySynastryEngine.compareThemes(
+      titleA = "Consultant A",
+      mothersA = mothersA,
+      titleB = "Consultant B",
+      mothersB = mothersB,
+      figuresByBinary = byBinary,
+      focus = com.example.domain.SynastryFocus.UNION_COUPLE,
+    )
+
+    assertEquals(16, report.houseComparisons.size)
+    assertEquals(5, report.pillarComparisons.size)
+    assertEquals(32, report.combinedElementCounts.values.sum())
+    assertTrue(report.compatibilityScore in 18..98)
+    // U1 must equal A_M1 XOR B_M1
+    assertEquals(
+      GeomancyEngine.copulate(mothersA[0], mothersB[0], byBinary).binaryCode,
+      report.unionChart.mothers[0].binaryCode,
+    )
+
+    // Identical themes must yield 16 exact house matches and Moussa (2222) across all U1..U16
+    val selfReport = com.example.domain.GeomancySynastryEngine.compareThemes(
+      titleA = "Miroir A",
+      mothersA = mothersA,
+      titleB = "Miroir A",
+      mothersB = mothersA,
+      figuresByBinary = byBinary,
+    )
+    assertEquals((1..16).toList(), selfReport.exactHouseMatches)
+    assertTrue(selfReport.unionChart.mothers.all { it.binaryCode == "2222" })
+  }
+
+  @Test
+  fun figurePronunciationCatalogCoversAll16FiguresInBambaraWolofAndArabic() {
+    val expectedCodes = com.example.domain.GeomanticFigure.standardSixteen.map { it.binaryCode }.toSet()
+    val profiles = com.example.domain.FigurePronunciationCatalog.allProfiles
+    assertEquals(16, profiles.size)
+    assertEquals(expectedCodes, profiles.map { it.binaryCode }.toSet())
+
+    profiles.forEach { profile ->
+      com.example.domain.PronunciationLanguage.entries.forEach { lang ->
+        val entry = com.example.domain.FigurePronunciationCatalog.entryFor(profile.binaryCode, lang)
+        assertTrue(entry != null)
+        assertTrue(entry!!.nativeTitle.isNotBlank())
+        assertTrue(entry.phoneticGuide.isNotBlank())
+        assertTrue(entry.syllables.isNotEmpty())
+        assertTrue(entry.ttsNativeScript.isNotBlank())
+        assertTrue(entry.ttsPhoneticFallback.isNotBlank())
+        assertTrue(entry.culturalNote.isNotBlank())
+      }
+    }
+  }
+
+  @Test
+  fun ritualCatalogCoversAll16FiguresCeremonialStagesFilteringAndChartRecommendations() {
+    val stages = com.example.domain.GeomancyRitualCatalog.ceremonialProtocol
+    assertEquals(4, stages.size)
+    assertTrue(stages.all { it.title.isNotBlank() && it.keyGestures.isNotEmpty() })
+
+    val expectedCodes = com.example.domain.GeomanticFigure.standardSixteen.map { it.binaryCode }.toSet()
+    val rituals = com.example.domain.GeomancyRitualCatalog.allRituals
+    assertEquals(16, rituals.size)
+    assertEquals(expectedCodes, rituals.map { it.binaryCode }.toSet())
+    assertEquals(
+      com.example.domain.RitualIntentCategory.entries.toSet(),
+      rituals.map { it.category }.toSet(),
+    )
+
+    rituals.forEach { ritual ->
+      assertTrue(ritual.ritualTitle.isNotBlank())
+      assertTrue(ritual.sacredDayAndHour.isNotBlank())
+      assertTrue(ritual.ritualDirectionAndColor.isNotBlank())
+      assertTrue(ritual.aromaticsAndElements.isNotBlank())
+      assertTrue(ritual.sarakaOfferings.isNotEmpty())
+      assertTrue(ritual.ritualSteps.size >= 3)
+      assertTrue(ritual.invocationTitle.isNotBlank())
+      assertTrue(ritual.traditionalFormula.isNotBlank())
+      assertTrue(ritual.propitiatoryInvocation.isNotBlank())
+      assertTrue(ritual.cautionAndWisdom.isNotBlank())
+      assertEquals(ritual, com.example.domain.GeomancyRitualCatalog.forBinary(ritual.binaryCode))
+    }
+
+    val colaResults = com.example.domain.GeomancyRitualCatalog.searchAndFilter("cola", null)
+    assertTrue(colaResults.any { it.binaryCode == "1121" })
+    val protectionResults = com.example.domain.GeomancyRitualCatalog.searchAndFilter(
+      "",
+      com.example.domain.RitualIntentCategory.PROTECTION_APAISEMENT,
+    )
+    assertTrue(protectionResults.all { it.category == com.example.domain.RitualIntentCategory.PROTECTION_APAISEMENT })
+    assertTrue(protectionResults.isNotEmpty())
+
+    val figures = buildAll16Figures()
+    val byBinary = figures.associateBy { it.binaryCode }
+    val mothers = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val chart = GeomancyEngine.castChartFromMothers(mothers, byBinary)
+    val recs = com.example.domain.GeomancyRitualCatalog.recommendedForChart(chart)
+    assertTrue(recs.isNotEmpty())
+    assertEquals(recs.map { it.ritual.binaryCode }.toSet().size, recs.size)
+  }
 }

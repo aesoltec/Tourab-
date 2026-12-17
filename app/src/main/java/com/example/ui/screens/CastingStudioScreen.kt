@@ -94,11 +94,13 @@ import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyHouse
 import com.example.domain.GeomancyInterpretation
 import com.example.domain.GeomanticFigure
+import com.example.domain.StructuredReadingNotes
 import com.example.domain.TaskinType
 import com.example.domain.ThemeCalculator
 import com.example.ui.components.ElementPill
 import com.example.ui.components.GeomancyFigureGlyph
 import com.example.ui.components.NaturePill
+import com.example.ui.components.PersonalSpiritualNotesCard
 import com.example.ui.components.SaveDestination
 import com.example.ui.components.SaveThemeWithNotesDialog
 import com.example.ui.components.ShaklaSynthesisCard
@@ -116,9 +118,12 @@ fun CastingStudioScreen(
   activeInterpretation: GeomancyInterpretation?,
   activeTaskin: TaskinType,
   activeThemeName: String,
+  activeNotesDraft: StructuredReadingNotes,
   isSaving: Boolean,
   isExportingPdf: Boolean,
   onSelectTaskin: (TaskinType) -> Unit,
+  onUpdateNotesDraft: (StructuredReadingNotes) -> Unit,
+  onClearNotesDraft: () -> Unit,
   onCastQuick: (String, Int) -> Unit,
   onCastSandTap: (List<List<Int>>, String, Int) -> Unit,
   onCastManual: (List<GeomancyFigure>, String, Int) -> Unit,
@@ -129,6 +134,7 @@ fun CastingStudioScreen(
   onSaveWithDestination: (title: String, notes: String, destination: SaveDestination) -> Unit,
   onExportPdf: (String) -> Unit,
   onSharePdf: () -> Unit,
+  onOpenRitualsGuide: () -> Unit = {},
 ) {
   var question by rememberSaveable { mutableStateOf("") }
   var selectedHouse by rememberSaveable { mutableIntStateOf(2) }
@@ -330,6 +336,15 @@ fun CastingStudioScreen(
       }
 
       item {
+        PersonalSpiritualNotesCard(
+          notes = activeNotesDraft,
+          onNotesChange = onUpdateNotesDraft,
+          suggestedSummarySnippet = activeInterpretation.compactSummary,
+          onClearNotes = onClearNotesDraft,
+        )
+      }
+
+      item {
         AlgorithmicInterpretationCard(
           interpretation = activeInterpretation,
           activeTaskin = activeTaskin,
@@ -346,6 +361,7 @@ fun CastingStudioScreen(
             onExportPdf(com.example.data.local.GeomancyPdfExporter.suggestedPdfFileName(suggested))
           },
           onSharePdf = onSharePdf,
+          onOpenRitualsGuide = onOpenRitualsGuide,
         )
       }
     }
@@ -359,6 +375,7 @@ fun CastingStudioScreen(
           "Thème M${activeInterpretation.questionHouse} • ${activeChart?.judge?.traditionalName ?: ""}"
         }
       },
+      defaultNotes = activeNotesDraft.toFormattedString(),
       suggestedInterpretationSnippet = activeInterpretation.compactSummary,
       initialDestination = requestedSaveDest,
       onDismiss = { saveDialogInitialDest = null },
@@ -1039,6 +1056,7 @@ private fun AlgorithmicInterpretationCard(
   onRequestSaveLocalTheme: () -> Unit,
   onExportPdf: () -> Unit,
   onSharePdf: () -> Unit,
+  onOpenRitualsGuide: () -> Unit,
 ) {
   val toneColor = natureColor(interpretation.verdictTone)
 
@@ -1200,12 +1218,25 @@ private fun AlgorithmicInterpretationCard(
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
         shape = RoundedCornerShape(14.dp),
       ) {
-        Text(
-          text = interpretation.recommendedSacrifice,
-          style = MaterialTheme.typography.bodyMedium,
-          fontWeight = FontWeight.Medium,
+        Column(
           modifier = Modifier.padding(12.dp),
-        )
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = interpretation.recommendedSacrifice,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+          )
+          OutlinedButton(
+            onClick = onOpenRitualsGuide,
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("studio_open_rituals_button"),
+          ) {
+            Text("Rituels & Invocations Propitiatoires")
+          }
+        }
       }
 
       Row(

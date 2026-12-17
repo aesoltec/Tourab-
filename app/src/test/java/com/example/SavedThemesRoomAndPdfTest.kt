@@ -5,6 +5,7 @@ import com.example.data.local.GeomancyRoomDatabase
 import com.example.data.local.SavedThemeDao
 import com.example.data.local.SavedThemeEntity
 import com.example.data.local.SavedThemeRepository
+import com.example.data.local.ThemeSyncStatus
 import com.example.domain.CastingMethod
 import com.example.domain.FigureNature
 import com.example.domain.GeomancyElement
@@ -32,17 +33,30 @@ class SavedThemesRoomAndPdfTest {
     override fun observeAllThemes(): Flow<List<SavedThemeEntity>> =
       items.map { list -> list.sortedByDescending { it.createdAtMillis } }
 
+    override suspend fun getAllThemesOnce(): List<SavedThemeEntity> =
+      items.value.sortedByDescending { it.createdAtMillis }
+
+    override fun observePendingSyncCount(): Flow<Int> =
+      items.map { list -> list.count { it.syncStatus == ThemeSyncStatus.PENDING_SYNC.name } }
+
+    override suspend fun getPendingSyncThemes(): List<SavedThemeEntity> =
+      items.value.filter { it.syncStatus == ThemeSyncStatus.PENDING_SYNC.name }.sortedBy { it.createdAtMillis }
+
     override fun searchThemes(query: String): Flow<List<SavedThemeEntity>> =
       items.map { list ->
         list.filter {
           it.title.contains(query, ignoreCase = true) ||
             it.question.contains(query, ignoreCase = true) ||
-            it.judgeName.contains(query, ignoreCase = true)
+            it.judgeName.contains(query, ignoreCase = true) ||
+            it.interpretationNotes.contains(query, ignoreCase = true)
         }.sortedByDescending { it.createdAtMillis }
       }
 
     override suspend fun getById(id: Long): SavedThemeEntity? =
       items.value.firstOrNull { it.id == id }
+
+    override suspend fun getByCloudReadingId(cloudId: String): SavedThemeEntity? =
+      items.value.firstOrNull { it.cloudReadingId == cloudId }
 
     override suspend fun insertTheme(theme: SavedThemeEntity): Long {
       val assignedId = if (theme.id == 0L) nextId++ else theme.id
@@ -51,12 +65,50 @@ class SavedThemesRoomAndPdfTest {
       return assignedId
     }
 
-    override suspend fun renameTheme(id: Long, newTitle: String) {
-      items.value = items.value.map { if (it.id == id) it.copy(title = newTitle) else it }
+    override suspend fun renameTheme(id: Long, newTitle: String, updatedAtMillis: Long) {
+      items.value = items.value.map {
+        if (it.id == id) it.copy(title = newTitle, updatedAtMillis = updatedAtMillis) else it
+      }
     }
 
-    override suspend fun updateNotes(id: Long, notes: String) {
-      items.value = items.value.map { if (it.id == id) it.copy(interpretationNotes = notes) else it }
+    override suspend fun updateNotes(id: Long, notes: String, updatedAtMillis: Long) {
+      items.value = items.value.map {
+        if (it.id == id) it.copy(interpretationNotes = notes, updatedAtMillis = updatedAtMillis) else it
+      }
+    }
+
+    override suspend fun markSynced(id: Long, cloudId: String, updatedAtMillis: Long) {
+      items.value = items.value.map {
+        if (it.id == id) it.copy(
+          cloudReadingId = cloudId,
+          syncStatus = ThemeSyncStatus.SYNCED.name,
+          updatedAtMillis = updatedAtMillis,
+        ) else it
+      }
+    }
+
+    override suspend fun updateSyncStatus(id: Long, status: String, updatedAtMillis: Long) {
+      items.value = items.value.map {
+        if (it.id == id) it.copy(syncStatus = status, updatedAtMillis = updatedAtMillis) else it
+      }
+    }
+
+    override suspend fun updateFromCloud(
+      id: Long,
+      title: String,
+      question: String,
+      notes: String,
+      updatedAtMillis: Long,
+    ) {
+      items.value = items.value.map {
+        if (it.id == id) it.copy(
+          title = title,
+          question = question,
+          interpretationNotes = notes,
+          syncStatus = ThemeSyncStatus.SYNCED.name,
+          updatedAtMillis = updatedAtMillis,
+        ) else it
+      }
     }
 
     override suspend fun deleteById(id: Long) {
@@ -162,6 +214,9 @@ class SavedThemesRoomAndPdfTest {
     assertEquals(3, GeomancyRoomDatabase.MIGRATION_3_4.startVersion)
     assertEquals(4, GeomancyRoomDatabase.MIGRATION_3_4.endVersion)
 
+    assertEquals(5, GeomancyRoomDatabase.MIGRATION_5_6.startVersion)
+    assertEquals(6, GeomancyRoomDatabase.MIGRATION_5_6.endVersion)
+
     val figures = buildCatalogFigures()
     val houses = buildCatalogHouses().values.toList()
     val cloudDoc = com.example.data.remote.SavedReadingDoc(
@@ -195,5 +250,94 @@ class SavedThemesRoomAndPdfTest {
     assertTrue(sections.any { it.first.contains("Shaklas") })
     assertTrue(sections.any { it.first.contains("Sakira") })
     assertTrue(sections.last().second == "Offrande blanche prévue vendredi.")
+  }
+
+  @Test
+  fun structuredReadingNotesRoundTripsAndKeepsLegacyPlainNotes() {
+    val notes = com.example.domain.StructuredReadingNotes(
+      contextTags = listOf("Prière / Méditation", "Aube / Matin"),
+      castingContext = "Tirage au lever du jour avant le départ.",
+      spiritualReflection = "Présence forte de Nounkoro en M15 : gratitude et constance.",
+      generalNotes = "Confirmation reçue le troisième jour.",
+    )
+    val formatted = notes.toFormattedString()
+    assertTrue(formatted.contains("[Contexte du tirage]"))
+    assertTrue(formatted.contains("[Réflexions spirituelles]"))
+
+    val parsed = com.example.domain.StructuredReadingNotes.parse(formatted)
+    assertEquals(notes.contextTags, parsed.contextTags)
+    assertEquals(notes.castingContext, parsed.castingContext)
+    assertEquals(notes.spiritualReflection, parsed.spiritualReflection)
+    assertEquals(notes.generalNotes, parsed.generalNotes)
+
+    val legacy = com.example.domain.StructuredReadingNotes.parse("Note simple sans balises.")
+    assertEquals("Note simple sans balises.", legacy.generalNotes)
+    assertTrue(legacy.contextTags.isEmpty())
+    assertTrue(legacy.castingContext.isEmpty())
+  }
+
+  @Test
+  fun readingStatisticsEngineComputesFrequenciesAcrossLocalAndCloudSnapshots() {
+    val figures = buildCatalogFigures()
+    val byBinary = figures.associateBy { it.binaryCode }
+    val mothersA = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val chartA = GeomancyEngine.castChartFromMothers(mothersA, byBinary)
+    val localEntity = SavedThemeEntity(
+      id = 1L,
+      title = "Thème Local A",
+      question = "Commerce ?",
+      questionHouse = 2,
+      taskinName = TaskinType.WEST_AFRICAN_BAMANANKAN.name,
+      castingMethod = CastingMethod.MANUAL.name,
+      mothersBinaryJoined = chartA.mothers.joinToString(",") { it.binaryCode },
+      allHousesBinaryJoined = (1..16).joinToString(",") { chartA.housesFigures.getValue(it).binaryCode },
+      judgeName = chartA.judge.traditionalName,
+      sentenceName = chartA.sentence.traditionalName,
+      harmonyScore = 80,
+      verdictTitle = "Favorable",
+      compactSummary = "Synthèse A",
+      createdAtMillis = 1000L,
+    )
+    val cloudDoc = com.example.data.remote.SavedReadingDoc(
+      id = "cloud_stat_1",
+      title = "Thème Cloud B",
+      question = "Voyage ?",
+      questionHouse = 9L,
+      taskinName = TaskinType.WEST_AFRICAN_BAMANANKAN.name,
+      mothersBinary = listOf("2211", "1221", "2112", "2222"),
+      harmonyScore = 60L,
+    )
+
+    val snapshots = com.example.domain.ReadingStatisticsEngine.snapshotsFrom(
+      localThemes = listOf(localEntity),
+      cloudReadings = listOf(cloudDoc),
+    )
+    assertEquals(2, snapshots.size)
+
+    val allStats = com.example.domain.ReadingStatisticsEngine.compute(
+      snapshots = snapshots,
+      sourceFilter = com.example.domain.StatsSourceFilter.ALL,
+      houseScope = com.example.domain.StatsHouseScope.ALL_16,
+      figuresByBinary = byBinary,
+    )
+    assertEquals(2, allStats.totalReadings)
+    assertEquals(1, allStats.localCount)
+    assertEquals(1, allStats.cloudCount)
+    assertEquals(32, allStats.totalFigureOccurrences)
+    assertEquals(70, allStats.averageHarmony)
+    assertEquals(80, allStats.highestHarmony)
+    assertEquals(60, allStats.lowestHarmony)
+    assertEquals(32, allStats.elementDistribution.sumOf { it.count })
+    assertEquals(32, allStats.spiritRealmDistribution.sumOf { it.count })
+
+    val judgeStats = com.example.domain.ReadingStatisticsEngine.compute(
+      snapshots = snapshots,
+      sourceFilter = com.example.domain.StatsSourceFilter.LOCAL,
+      houseScope = com.example.domain.StatsHouseScope.JUDGE_M15,
+      figuresByBinary = byBinary,
+    )
+    assertEquals(1, judgeStats.totalReadings)
+    assertEquals(1, judgeStats.totalFigureOccurrences)
+    assertEquals(chartA.judge.binaryCode, judgeStats.mostFrequentJudge?.binaryCode)
   }
 }

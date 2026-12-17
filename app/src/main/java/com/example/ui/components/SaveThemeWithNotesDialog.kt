@@ -27,12 +27,14 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.domain.StructuredReadingNotes
 
 enum class SaveDestination(
   val label: String,
@@ -54,12 +56,14 @@ fun SaveThemeWithNotesDialog(
   onConfirm: (title: String, notes: String, destination: SaveDestination) -> Unit,
 ) {
   var title by rememberSaveable(defaultTitle) { mutableStateOf(defaultTitle.take(100)) }
-  var notes by rememberSaveable(defaultNotes) { mutableStateOf(defaultNotes.take(4000)) }
+  var structuredNotes by remember(defaultNotes) {
+    mutableStateOf(StructuredReadingNotes.parse(defaultNotes))
+  }
   var destination by rememberSaveable { mutableStateOf(initialDestination) }
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Enregistrer le Thème & Notes") },
+    title = { Text("Enregistrer le Thème & Carnet") },
     text = {
       Column(
         modifier = Modifier
@@ -69,7 +73,7 @@ fun SaveThemeWithNotesDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text(
-          text = "Conservez les 16 maisons calculées avec vos propres notes d'interprétation pour les relire et les annoter plus tard.",
+          text = "Conservez les 16 maisons calculées avec le contexte du tirage et vos réflexions spirituelles pour les relire plus tard.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -85,26 +89,22 @@ fun SaveThemeWithNotesDialog(
             .testTag("save_theme_title_input"),
         )
 
-        OutlinedTextField(
-          value = notes,
-          onValueChange = { if (it.length <= 4000) notes = it },
-          label = { Text("Notes d'interprétation personnelles") },
-          placeholder = { Text("Ex : M1 et M10 en accord, attention au Témoin gauche…") },
-          minLines = 3,
-          maxLines = 7,
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("save_theme_notes_input"),
+        SpiritualNotesEditorFields(
+          notes = structuredNotes,
+          onNotesChange = { structuredNotes = it },
+          showGeneralNotes = true,
+          tagPrefix = "save_theme",
         )
 
         if (suggestedInterpretationSnippet.isNotBlank()) {
           OutlinedButton(
             onClick = {
-              notes = if (notes.isBlank()) {
-                suggestedInterpretationSnippet.take(4000)
+              val nextGeneral = if (structuredNotes.generalNotes.isBlank()) {
+                suggestedInterpretationSnippet.take(1500)
               } else {
-                (notes.trimEnd() + "\n\n" + suggestedInterpretationSnippet).take(4000)
+                (structuredNotes.generalNotes.trimEnd() + "\n\n" + suggestedInterpretationSnippet).take(1500)
               }
+              structuredNotes = structuredNotes.copy(generalNotes = nextGeneral)
             },
             modifier = Modifier
               .minimumInteractiveComponentSize()
@@ -154,7 +154,7 @@ fun SaveThemeWithNotesDialog(
     },
     confirmButton = {
       Button(
-        onClick = { onConfirm(title, notes, destination) },
+        onClick = { onConfirm(title, structuredNotes.toFormattedString(), destination) },
         enabled = title.isNotBlank(),
         modifier = Modifier
           .minimumInteractiveComponentSize()

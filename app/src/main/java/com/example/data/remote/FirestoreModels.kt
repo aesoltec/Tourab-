@@ -39,3 +39,19 @@ data class SavedReadingDoc(
   @ServerTimestamp val createdAt: Timestamp? = null,
   @ServerTimestamp val updatedAt: Timestamp? = null,
 )
+
+@Keep
+@IgnoreExtraProperties
+data class PersonalNoteDoc(
+  @DocumentId val id: String = "",
+  val userId: String = "",
+  val title: String = "",
+  val content: String = "",
+  val category: String = "SPIRITUEL",
+  val linkedFigureBinary: String = "",
+  val linkedReadingTitle: String = "",
+  val pinned: Boolean = false,
+  @ServerTimestamp val createdAt: Timestamp? = null,
+  @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+

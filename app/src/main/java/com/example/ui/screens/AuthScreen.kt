@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +61,7 @@ import com.example.ui.components.GeomancyFigureGlyph
 @Composable
 fun AuthScreen(
   onAuthSuccess: () -> Unit,
+  onContinueOffline: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -237,8 +240,29 @@ fun AuthScreen(
           }
         }
 
+        OutlinedButton(
+          onClick = onContinueOffline,
+          enabled = !isLoading,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .testTag("offline_mode_button"),
+          shape = RoundedCornerShape(16.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.CloudOff,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(8.dp))
+          Text(
+            text = "Consulter hors ligne (Cache Room)",
+            style = MaterialTheme.typography.titleSmall,
+          )
+        }
+
         Text(
-          text = "Votre progression académique et vos tirages sont sauvegardés en toute sécurité sur votre compte.",
+          text = "Les 16 figures, le guide des rituels et vos thèmes locaux sont accessibles sans connexion. La connexion Google synchronise vos tirages et votre progression dans le Cloud.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,

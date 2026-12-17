@@ -133,6 +133,61 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PersonalNote": {
+      "title": "PersonalNote",
+      "description": "Standalone personal spiritual note synced across devices via Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the personal note."
+        },
+        "content": {
+          "type": "string",
+          "description": "Spiritual reflection, dream, or observation content."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SPIRITUEL", "CONSULTATION", "REVE", "SARAKA", "ETUDE"],
+          "description": "Note category."
+        },
+        "linkedFigureBinary": {
+          "type": "string",
+          "description": "Optional 4-char binary code of an associated geomantic figure."
+        },
+        "linkedReadingTitle": {
+          "type": "string",
+          "description": "Optional title of a related geomantic reading."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the note is pinned at the top of the journal."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "content",
+        "category",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -143,6 +198,10 @@
     "/users/{userId}/readings/{readingId}": {
       "schema": { "$ref": "#/entities/SavedReading" },
       "description": "User's saved geomantic readings and interpretations."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/PersonalNote" },
+      "description": "User's personal spiritual notes synced across devices."
     }
   }
 }

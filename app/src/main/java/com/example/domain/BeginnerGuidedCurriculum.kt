@@ -1,11 +1,12 @@
 package com.example.domain
 
 enum class FigureQuizMode(val label: String, val subtitle: String) {
-  MIXED("Mixte (16)", "Alterne les 4 types d'épreuves"),
+  MIXED("Mixte (16)", "Alterne les 5 types d'épreuves"),
   GLYPH_TO_NAME("Glyphe → Nom", "Reconnaître la figure par ses points"),
   NAME_TO_GLYPH("Nom → Glyphe", "Retrouver le bon tracé parmi 4"),
   TRACE_TACTILE("Tracé Tactile", "Former la figure sur les 4 étages"),
   ATTRIBUTES_M15("Attributs & M15", "Mâle/Femelle, Élément et Juge M15"),
+  MEANING_AND_SYMBOLS("Significations", "Sens traditionnel, planète et symbolisme"),
 }
 
 data class BeginnerGuidedStep(
@@ -205,6 +206,7 @@ object FigureRecognitionQuizEngine {
       FigureQuizMode.NAME_TO_GLYPH,
       FigureQuizMode.TRACE_TACTILE,
       FigureQuizMode.ATTRIBUTES_M15,
+      FigureQuizMode.MEANING_AND_SYMBOLS,
     )
 
     return selectedTargets.mapIndexed { idx, target ->
@@ -331,8 +333,63 @@ object FigureRecognitionQuizEngine {
           explanation = rowExplain,
         )
       }
+
+      FigureQuizMode.MEANING_AND_SYMBOLS -> {
+        val meaningOptions = fourCandidates.map { fig ->
+          val catFig = catalogByBinary[fig.binaryCode]
+          val fallback = builtInMeanings[fig.binaryCode]
+          val planet = catFig?.planet?.takeIf { it.isNotBlank() } ?: fallback?.first ?: "Soleil"
+          val keywordsText = catFig?.keywords?.takeIf { it.size >= 2 }?.take(3)?.joinToString(" • ")
+            ?: fallback?.second
+            ?: fig.classicalName
+          val essence = catFig?.deepMeaning?.takeIf { it.length > 20 }?.take(96)?.trimEnd('.', ' ')?.plus("…")
+            ?: fallback?.third
+            ?: fig.nature.simpleExplanation
+          FigureQuizOption(
+            label = "$keywordsText • $planet",
+            subLabel = essence,
+            binaryCode = fig.binaryCode,
+            rows = fig.rows,
+          )
+        }
+        val targetCat = catalogByBinary[target.binaryCode]
+        val targetFallback = builtInMeanings[target.binaryCode]
+        val planetName = targetCat?.planet ?: targetFallback?.first ?: ""
+        FigureQuizQuestion(
+          id = id,
+          targetBinary = target.binaryCode,
+          figureName = displayTitle,
+          aliasesLabel = aliasText,
+          rows = target.rows,
+          mode = FigureQuizMode.MEANING_AND_SYMBOLS,
+          prompt = "Observez le glyphe ci-dessus : quelle signification traditionnelle et correspondance planétaire lui appartiennent ?",
+          hintText = "Indice : Cette figure (${target.element.label}, ${target.nature.label}) est gouvernée par $planetName et repose en M${target.restingHouse}.",
+          options = meaningOptions,
+          correctIndex = correctChoiceIdx,
+          explanation = "$rowExplain Planète : $planetName. ${targetCat?.deepMeaning ?: targetFallback?.third ?: ""}",
+        )
+      }
     }
   }
+
+  private val builtInMeanings: Map<String, Triple<String, String, String>> = mapOf(
+    "1121" to Triple("Mars", "Élan • Trahison/Ruse • Parole vive", "Youssouf : action rapide, parole tranchante et vigilance face aux promesses."),
+    "1222" to Triple("Jupiter", "Joie • Clémence • Ouverture bénie", "Adama : paix du cœur, abondance spirituelle et issue heureuse."),
+    "2111" to Triple("Nœud Nord", "Croissance • Entrée • Élévation", "Malejou : commencement propice, arrivée d'un bien et progression graduelle."),
+    "2212" to Triple("Mercure", "Pureté • Clarté • Sagesse calme", "Albayada : lumière blanche, vérité morale, rectitude et protection divine."),
+    "1111" to Triple("Lune", "Chemin • Voyage • Mouvement continu", "Tariki : route ouverte, déplacement, changement rapide ou étape de vie."),
+    "1212" to Triple("Vénus", "Perte • Dépense • Lâcher-prise", "Ngansa : sortie de biens ou d'attachements, appel à éviter le gaspillage."),
+    "2122" to Triple("Mars", "Ardeur • Colère • Épreuve rouge", "Lomara : feu intense, conflit ou bouleversement nécessitant maîtrise et Saraka."),
+    "2221" to Triple("Saturne", "Peine • Gravité • Introspection", "Mankoussi : chagrin passager, retard ou secret enfoui appelant la patience."),
+    "1122" to Triple("Soleil", "Victoire extérieure • Honneur • Appui", "Kalalaw : réussite par le mouvement, les appuis extérieurs ou le voyage."),
+    "1221" to Triple("Saturne", "Royauté • Enceinte • Pouvoir assis", "Mansa Solomani : autorité, maîtrise de soi, limite ou responsabilité ferme."),
+    "2112" to Triple("Mercure", "Union • Alliance • Contrat", "Badra Aliou : rencontre féconde, réconciliation, signature et association."),
+    "2211" to Triple("Soleil", "Grande Fortune • Souveraineté • Réussite", "Nounkoro : succès solide à l'intérieur du foyer, prospérité et honneur."),
+    "1112" to Triple("Nœud Sud", "Sortie • Clôture • Rupture nette", "Loussine : fin d'une situation, séparation ou nécessité de clore un cycle."),
+    "1211" to Triple("Vénus", "Grâce • Parole • Jeunesse féminine", "Tontigui : douceur, charme, dialogue diplomatique et harmonie affective."),
+    "2121" to Triple("Jupiter", "Gain • Acquisition • Richesse entrante", "Mori Zoumana : profit matériel, savoir acquis et croissance des ressources."),
+    "2222" to Triple("Lune", "Foule • Assemblée • Miroir collectif", "Moussa : communauté, peuple, rassemblement et multiplicité des avis."),
+  )
 
   private fun pickSmartDistractors(
     target: GeomanticFigure,

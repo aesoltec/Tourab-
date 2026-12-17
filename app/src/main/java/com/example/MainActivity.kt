@@ -7,10 +7,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
@@ -47,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -54,37 +58,70 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.local.CachedReadingRepository
 import com.example.data.local.GeomancyCatalogRepository
 import com.example.data.local.GeomancyPdfExporter
 import com.example.data.local.GeomancyRoomDatabase
+import com.example.data.local.NetworkStatusMonitor
+import com.example.data.local.PersonalNoteRepository
+import com.example.data.local.RitualGuideRepository
 import com.example.data.local.SavedThemeEntity
 import com.example.data.local.SavedThemeRepository
 import com.example.data.remote.SavedReadingDoc
 import com.example.data.remote.UserGeomancyRepository
-import com.example.domain.GeomancyFigure
 import com.example.data.remote.authStateFlow
 import com.example.data.remote.signOutUser
+import com.example.domain.GeomancyFigure
 import com.example.ui.GeomancyViewModel
-import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.components.MysticTopHeaderBar
 import com.example.ui.screens.AcademyScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CastingStudioScreen
 import com.example.ui.screens.JournalScreen
+import com.example.ui.screens.JournalTabIndex
 import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.LibraryTabIndex
 import com.example.ui.screens.ShaklaStudioScreen
 import com.example.ui.theme.GeomancieTheme
+import com.example.ui.theme.ThemePreferences
+import android.content.Intent
+import com.example.widget.DailyFigureWidgetProvider
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+  private var launchDailyFigureBinary by mutableStateOf<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    launchDailyFigureBinary = intent?.getStringExtra(DailyFigureWidgetProvider.EXTRA_DAILY_FIGURE_BINARY)
     enableEdgeToEdge()
     setContent {
-      GeomancieTheme {
-        AppNavigation()
+      val context = LocalContext.current
+      var isDarkMysticTheme by remember { mutableStateOf(ThemePreferences.isDarkMysticTheme(context)) }
+      GeomancieTheme(darkTheme = isDarkMysticTheme) {
+        AppNavigation(
+          isDarkMysticTheme = isDarkMysticTheme,
+          requestedDailyFigureBinary = launchDailyFigureBinary,
+          onConsumeDailyFigureBinary = { launchDailyFigureBinary = null },
+          onToggleTheme = {
+            val next = !isDarkMysticTheme
+            isDarkMysticTheme = next
+            ThemePreferences.setDarkMysticTheme(context, next)
+          },
+        )
       }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val binary = intent.getStringExtra(DailyFigureWidgetProvider.EXTRA_DAILY_FIGURE_BINARY)
+    if (!binary.isNullOrBlank()) {
+      launchDailyFigureBinary = binary
     }
   }
 }
@@ -103,18 +140,40 @@ private enum class GeomancyTab(
 }
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(
+  isDarkMysticTheme: Boolean,
+  requestedDailyFigureBinary: String? = null,
+  onConsumeDailyFigureBinary: () -> Unit = {},
+  onToggleTheme: () -> Unit,
+) {
   val auth = remember { Firebase.auth }
   val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
   val user = currentUser
+  var offlineGuestMode by rememberSaveable { mutableStateOf(false) }
 
-  if (user == null) {
-    AuthScreen(onAuthSuccess = {})
+  LaunchedEffect(user?.uid) {
+    if (user != null) {
+      offlineGuestMode = false
+    }
+  }
+
+  if (user == null && !offlineGuestMode) {
+    AuthScreen(
+      onAuthSuccess = { offlineGuestMode = false },
+      onContinueOffline = { offlineGuestMode = true },
+    )
   } else {
-    key(user.uid) {
+    val activeUid = user?.uid ?: ""
+    val activeName = user?.displayName ?: if (user == null) "Hors ligne (Cache Room)" else "Apprenti"
+    key(activeUid.ifBlank { "offline_guest" }) {
       AuthenticatedGeomancyShell(
-        currentUserId = user.uid,
-        displayName = user.displayName ?: "Apprenti",
+        currentUserId = activeUid,
+        displayName = activeName,
+        isDarkMysticTheme = isDarkMysticTheme,
+        requestedDailyFigureBinary = requestedDailyFigureBinary,
+        onConsumeDailyFigureBinary = onConsumeDailyFigureBinary,
+        onExitOfflineGuest = { offlineGuestMode = false },
+        onToggleTheme = onToggleTheme,
       )
     }
   }
@@ -124,9 +183,14 @@ fun AppNavigation() {
 private fun AuthenticatedGeomancyShell(
   currentUserId: String,
   displayName: String,
+  isDarkMysticTheme: Boolean,
+  requestedDailyFigureBinary: String?,
+  onConsumeDailyFigureBinary: () -> Unit,
+  onExitOfflineGuest: () -> Unit,
+  onToggleTheme: () -> Unit,
 ) {
   val viewModel: GeomancyViewModel = viewModel(
-    key = currentUserId,
+    key = currentUserId.ifBlank { "offline_guest" },
     factory = viewModelFactory {
       initializer {
         val app = checkNotNull(this[APPLICATION_KEY]) {
@@ -137,10 +201,18 @@ private fun AuthenticatedGeomancyShell(
         val roomDb = GeomancyRoomDatabase.getInstance(app.applicationContext)
         val catalogRepo = GeomancyCatalogRepository(app.applicationContext, roomDb.geomancyDao())
         val savedThemeRepo = SavedThemeRepository(roomDb.savedThemeDao())
+        val ritualGuideRepo = RitualGuideRepository(roomDb.ritualGuideDao())
+        val cachedReadingRepo = CachedReadingRepository(roomDb.cachedReadingDao())
+        val personalNoteRepo = PersonalNoteRepository(roomDb.personalNoteDao())
+        val networkMonitor = NetworkStatusMonitor(app.applicationContext)
         val userRepo = UserGeomancyRepository(firestore)
         GeomancyViewModel(
           catalogRepository = catalogRepo,
           savedThemeRepository = savedThemeRepo,
+          ritualGuideRepository = ritualGuideRepo,
+          cachedReadingRepository = cachedReadingRepo,
+          personalNoteRepository = personalNoteRepo,
+          networkStatusMonitor = networkMonitor,
           userRepository = userRepo,
           currentUserId = currentUserId,
           initialDisplayName = displayName,
@@ -151,13 +223,18 @@ private fun AuthenticatedGeomancyShell(
 
   val figures by viewModel.figures.collectAsStateWithLifecycle()
   val houses by viewModel.houses.collectAsStateWithLifecycle()
+  val ritualProfiles by viewModel.ritualProfiles.collectAsStateWithLifecycle()
+  val ceremonialStages by viewModel.ceremonialStages.collectAsStateWithLifecycle()
+  val offlineCacheStatus by viewModel.offlineCacheStatus.collectAsStateWithLifecycle()
   val progressState by viewModel.userProgress.collectAsStateWithLifecycle()
   val readingsState by viewModel.savedReadings.collectAsStateWithLifecycle()
   val localSavedThemes by viewModel.localSavedThemes.collectAsStateWithLifecycle()
+  val personalNotes by viewModel.personalNotes.collectAsStateWithLifecycle()
   val activeChart by viewModel.activeChart.collectAsStateWithLifecycle()
   val activeInterpretation by viewModel.activeInterpretation.collectAsStateWithLifecycle()
   val activeTaskin by viewModel.activeTaskin.collectAsStateWithLifecycle()
   val activeThemeName by viewModel.activeThemeName.collectAsStateWithLifecycle()
+  val activeNotesDraft by viewModel.activeNotesDraft.collectAsStateWithLifecycle()
   val rawJsonSchema by viewModel.rawJsonSchema.collectAsStateWithLifecycle()
   val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
   val isSavingReading by viewModel.isSavingReading.collectAsStateWithLifecycle()
@@ -165,12 +242,23 @@ private fun AuthenticatedGeomancyShell(
 
   var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
   var requestedLibrarySubTab by rememberSaveable { mutableIntStateOf(0) }
+  var requestedJournalSubTab by rememberSaveable { mutableIntStateOf(0) }
+  var pendingInspectFigureBinary by rememberSaveable { mutableStateOf<String?>(null) }
   var pendingLocalPdfEntity by remember { mutableStateOf<SavedThemeEntity?>(null) }
   var pendingCloudPdfDoc by remember { mutableStateOf<SavedReadingDoc?>(null) }
   var pendingShaklaPdfArgs by remember { mutableStateOf<ShaklaPdfPendingArgs?>(null) }
   val snackbarHostState = remember { SnackbarHostState() }
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+
+  LaunchedEffect(requestedDailyFigureBinary) {
+    if (!requestedDailyFigureBinary.isNullOrBlank()) {
+      pendingInspectFigureBinary = requestedDailyFigureBinary
+      requestedLibrarySubTab = LibraryTabIndex.FIGURES
+      selectedTabIndex = GeomancyTab.FIGURES.ordinal
+      onConsumeDailyFigureBinary()
+    }
+  }
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val figuresByBinary = remember(figures) { figures.associateBy { it.binaryCode } }
 
@@ -229,6 +317,26 @@ private fun AuthenticatedGeomancyShell(
       modifier = Modifier.fillMaxSize(),
       contentWindowInsets = WindowInsets.safeDrawing,
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+      topBar = {
+        MysticTopHeaderBar(
+          isDarkMysticTheme = isDarkMysticTheme,
+          isOnline = offlineCacheStatus.isOnline,
+          isOfflineGuest = offlineCacheStatus.isOfflineGuestSession,
+          onOpenCorrespondences = {
+            requestedLibrarySubTab = LibraryTabIndex.CORRESPONDENCES
+            selectedTabIndex = GeomancyTab.FIGURES.ordinal
+          },
+          onOpenSynastry = {
+            requestedJournalSubTab = JournalTabIndex.SYNASTRY
+            selectedTabIndex = GeomancyTab.JOURNAL.ordinal
+          },
+          onOpenStatistics = {
+            requestedJournalSubTab = JournalTabIndex.STATS
+            selectedTabIndex = GeomancyTab.JOURNAL.ordinal
+          },
+          onToggleTheme = onToggleTheme,
+        )
+      },
       bottomBar = {
         if (!useRail) {
           NavigationBar {
@@ -284,8 +392,24 @@ private fun AuthenticatedGeomancyShell(
             onPassQuiz = viewModel::passRankQuiz,
             onOpenStudio = { selectedTabIndex = GeomancyTab.STUDIO.ordinal },
             onOpenGlossary = {
-              requestedLibrarySubTab = 1
+              requestedLibrarySubTab = LibraryTabIndex.GLOSSARY
               selectedTabIndex = GeomancyTab.FIGURES.ordinal
+            },
+            onOpenAudioPronunciation = {
+              requestedLibrarySubTab = LibraryTabIndex.AUDIO
+              selectedTabIndex = GeomancyTab.FIGURES.ordinal
+            },
+            onOpenRituals = {
+              requestedLibrarySubTab = LibraryTabIndex.RITUALS
+              selectedTabIndex = GeomancyTab.FIGURES.ordinal
+            },
+            onInspectDailyFigure = { binary ->
+              pendingInspectFigureBinary = binary
+              requestedLibrarySubTab = LibraryTabIndex.FIGURES
+              selectedTabIndex = GeomancyTab.FIGURES.ordinal
+            },
+            onShowMessage = { msg ->
+              scope.launch { snackbarHostState.showSnackbar(msg) }
             },
           )
 
@@ -296,9 +420,12 @@ private fun AuthenticatedGeomancyShell(
             activeInterpretation = activeInterpretation,
             activeTaskin = activeTaskin,
             activeThemeName = activeThemeName,
+            activeNotesDraft = activeNotesDraft,
             isSaving = isSavingReading,
             isExportingPdf = isExportingPdf,
             onSelectTaskin = viewModel::selectTaskin,
+            onUpdateNotesDraft = viewModel::updateActiveNotesDraft,
+            onClearNotesDraft = viewModel::clearActiveNotesDraft,
             onCastQuick = viewModel::castQuickTheme,
             onCastSandTap = viewModel::castFromTapMatrix,
             onCastManual = { mothers, q, house -> viewModel.castFromMothers(mothers, q, house) },
@@ -309,6 +436,10 @@ private fun AuthenticatedGeomancyShell(
             onSaveWithDestination = viewModel::saveActiveThemeWithDestination,
             onExportPdf = { suggestedName -> activePdfLauncher.launch(suggestedName) },
             onSharePdf = { viewModel.shareActiveThemePdf(context, activeThemeName) },
+            onOpenRitualsGuide = {
+              requestedLibrarySubTab = LibraryTabIndex.RITUALS
+              selectedTabIndex = GeomancyTab.FIGURES.ordinal
+            },
           )
 
           GeomancyTab.SHAKLA -> ShaklaStudioScreen(
@@ -336,17 +467,33 @@ private fun AuthenticatedGeomancyShell(
           GeomancyTab.FIGURES -> LibraryScreen(
             figures = figures,
             houses = houses,
+            rituals = ritualProfiles,
+            ceremonialStages = ceremonialStages,
+            isOffline = !offlineCacheStatus.isOnline || offlineCacheStatus.isOfflineGuestSession,
             rawJsonSchema = rawJsonSchema,
             activeChart = activeChart,
             requestedSubTab = requestedLibrarySubTab,
             onSubTabConsumed = { requestedLibrarySubTab = 0 },
+            requestedFigureBinary = pendingInspectFigureBinary,
+            onFigureBinaryConsumed = { pendingInspectFigureBinary = null },
+            onNotifyMessage = { msg ->
+              scope.launch { snackbarHostState.showSnackbar(msg) }
+            },
           )
 
           GeomancyTab.JOURNAL -> JournalScreen(
             progressState = progressState,
             readingsState = readingsState,
             localThemes = localSavedThemes,
+            personalNotes = personalNotes,
+            figures = figures,
+            houses = houses,
             figuresByBinary = figuresByBinary,
+            offlineCacheStatus = offlineCacheStatus,
+            activeChart = activeChart,
+            activeThemeName = activeThemeName,
+            requestedSubTab = requestedJournalSubTab,
+            onSubTabConsumed = { requestedJournalSubTab = 0 },
             onOpenReading = { doc ->
               viewModel.reopenSavedReading(doc)
               selectedTabIndex = GeomancyTab.STUDIO.ordinal
@@ -364,15 +511,25 @@ private fun AuthenticatedGeomancyShell(
             },
             onRenameLocalTheme = viewModel::renameLocalTheme,
             onUpdateLocalThemeNotes = viewModel::updateLocalThemeNotes,
+            onSyncLocalTheme = viewModel::syncSingleLocalThemeToCloud,
+            onSyncAllToCloud = { viewModel.syncAllPendingToCloud(includeLocalOnly = true) },
             onDeleteLocalTheme = viewModel::deleteLocalTheme,
             onExportLocalThemePdf = { entity ->
               pendingLocalPdfEntity = entity
               savedLocalPdfLauncher.launch(GeomancyPdfExporter.suggestedPdfFileName(entity.title))
             },
             onShareLocalThemePdf = { entity -> viewModel.shareLocalThemePdf(context, entity) },
+            onSavePersonalNote = viewModel::savePersonalNote,
+            onTogglePersonalNotePin = viewModel::togglePersonalNotePin,
+            onDeletePersonalNote = viewModel::deletePersonalNote,
             onOpenCastingStudio = { selectedTabIndex = GeomancyTab.STUDIO.ordinal },
+            onRequestSignIn = onExitOfflineGuest,
             onSignOut = {
-              signOutUser(credentialManager = credentialManager, scope = scope)
+              if (currentUserId.isBlank()) {
+                onExitOfflineGuest()
+              } else {
+                signOutUser(credentialManager = credentialManager, scope = scope)
+              }
             },
           )
         }

@@ -30,7 +30,9 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.AlertDialog
@@ -75,6 +77,7 @@ import com.example.domain.GeomancyFigure
 import com.example.domain.QuizQuestion
 import com.example.domain.TaskinAnalyzer
 import com.example.ui.UiState
+import com.example.ui.components.DailyFigureWidgetCard
 import com.example.ui.components.ElementPill
 import com.example.ui.components.GeomancyFigureGlyph
 import com.example.ui.theme.FavorableColor
@@ -87,6 +90,10 @@ fun AcademyScreen(
   onPassQuiz: (AcademicRank) -> Unit,
   onOpenStudio: () -> Unit,
   onOpenGlossary: () -> Unit = {},
+  onOpenAudioPronunciation: () -> Unit = {},
+  onOpenRituals: () -> Unit = {},
+  onInspectDailyFigure: (String) -> Unit = {},
+  onShowMessage: (String) -> Unit = {},
 ) {
   val progress = (progressState as? UiState.Success)?.data ?: UserProgressDoc()
   val unlockedRankIndex = progress.currentRankIndex.toInt().coerceIn(0, 6)
@@ -95,6 +102,7 @@ fun AcademyScreen(
   }
   var activeQuizRank by remember { mutableStateOf<AcademicRank?>(null) }
   var showBeginnerGuided by rememberSaveable { mutableStateOf(false) }
+  var beginnerInitialTab by rememberSaveable { mutableIntStateOf(0) }
   var showCopulationLab by remember { mutableStateOf(false) }
   var showSymbolicLessons by remember { mutableStateOf(true) }
   var showShaklaCourse by remember { mutableStateOf(true) }
@@ -102,6 +110,7 @@ fun AcademyScreen(
   if (showBeginnerGuided) {
     BeginnerGuidedScreen(
       figures = figures,
+      initialModeIndex = beginnerInitialTab,
       onBack = { showBeginnerGuided = false },
     )
     return
@@ -124,12 +133,28 @@ fun AcademyScreen(
         unlockedRank = AcademicRank.fromIndex(unlockedRankIndex),
         showSymbolicLessons = showSymbolicLessons,
         showShaklaCourse = showShaklaCourse,
-        onOpenBeginnerGuided = { showBeginnerGuided = true },
+        onOpenBeginnerGuided = {
+          beginnerInitialTab = 0
+          showBeginnerGuided = true
+        },
+        onOpenFigureQuiz = {
+          beginnerInitialTab = 1
+          showBeginnerGuided = true
+        },
         onOpenStudio = onOpenStudio,
         onOpenGlossary = onOpenGlossary,
+        onOpenAudioPronunciation = onOpenAudioPronunciation,
+        onOpenRituals = onOpenRituals,
         onToggleCopulationLab = { showCopulationLab = !showCopulationLab },
         onToggleSymbolicLessons = { showSymbolicLessons = !showSymbolicLessons },
         onToggleShaklaCourse = { showShaklaCourse = !showShaklaCourse },
+      )
+    }
+
+    item {
+      DailyFigureWidgetCard(
+        onInspectFigureBinary = onInspectDailyFigure,
+        onNotifyMessage = onShowMessage,
       )
     }
 
@@ -275,8 +300,11 @@ private fun AcademyHeroHeader(
   showSymbolicLessons: Boolean,
   showShaklaCourse: Boolean,
   onOpenBeginnerGuided: () -> Unit,
+  onOpenFigureQuiz: () -> Unit,
   onOpenStudio: () -> Unit,
   onOpenGlossary: () -> Unit,
+  onOpenAudioPronunciation: () -> Unit,
+  onOpenRituals: () -> Unit,
   onToggleCopulationLab: () -> Unit,
   onToggleSymbolicLessons: () -> Unit,
   onToggleShaklaCourse: () -> Unit,
@@ -354,20 +382,40 @@ private fun AcademyHeroHeader(
             .height(8.dp)
             .clip(RoundedCornerShape(999.dp)),
         )
-        Button(
-          onClick = onOpenBeginnerGuided,
-          modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .testTag("academy_open_beginner_guided_button"),
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Icon(
-            imageVector = Icons.Filled.School,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(modifier = Modifier.size(8.dp))
-          Text("Mode Guidé Débutant & Quiz 16 Figures")
+          Button(
+            onClick = onOpenBeginnerGuided,
+            modifier = Modifier
+              .weight(1f)
+              .minimumInteractiveComponentSize()
+              .testTag("academy_open_beginner_guided_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.School,
+              contentDescription = null,
+              modifier = Modifier.size(17.dp),
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+            Text("Mode Guidé")
+          }
+          Button(
+            onClick = onOpenFigureQuiz,
+            modifier = Modifier
+              .weight(1.15f)
+              .minimumInteractiveComponentSize()
+              .testTag("academy_open_figure_quiz_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Quiz,
+              contentDescription = null,
+              modifier = Modifier.size(17.dp),
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+            Text("Quiz 16 Figures")
+          }
         }
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -410,6 +458,36 @@ private fun AcademyHeroHeader(
           )
           Spacer(modifier = Modifier.size(6.dp))
           Text("Glossaire Ouest-Africain (Tars, N'Toro, Mères…)")
+        }
+        OutlinedButton(
+          onClick = onOpenAudioPronunciation,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("academy_open_audio_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.RecordVoiceOver,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text("Audio : Bambara, Wolof & Arabe des 16 Figures")
+        }
+        OutlinedButton(
+          onClick = onOpenRituals,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("academy_open_rituals_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Spa,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text("Rituels Traditionnels & Invocations Propitiatoires")
         }
         OutlinedButton(
           onClick = onToggleShaklaCourse,

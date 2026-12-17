@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
@@ -64,9 +65,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.domain.CeremonialStage
+import com.example.domain.FigureRitualProfile
 import com.example.domain.GeomancyElement
 import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyHouse
+import com.example.domain.GeomancyRitualCatalog
 import com.example.domain.GeomanticFigure
 import com.example.domain.GeomanticNature
 import com.example.domain.TaskinAnalyzer
@@ -80,27 +84,50 @@ import com.example.ui.components.elementColor
 import com.example.ui.components.formatDotComposition
 import com.example.domain.FigureGender
 import com.example.domain.FigureSpiritRealm
+import com.example.ui.audio.GeomancyTtsController
+import com.example.ui.audio.TtsPlaybackState
+import com.example.ui.audio.rememberGeomancyTtsController
+import com.example.ui.components.FigureAudioMiniBar
 import com.example.ui.components.GenderPill
 import com.example.ui.components.ManbaHouseElementsPanel
 import com.example.ui.components.SpiritRealmPill
 import com.example.ui.components.simpleElementHint
 
+object LibraryTabIndex {
+  const val FIGURES = 0
+  const val CORRESPONDENCES = 1
+  const val AUDIO = 2
+  const val GLOSSARY = 3
+  const val RITUALS = 4
+  const val HOUSES = 5
+  const val TASKINS = 6
+  const val SOURCES = 7
+}
+
 @Composable
 fun LibraryScreen(
   figures: List<GeomancyFigure>,
   houses: List<GeomancyHouse>,
+  rituals: List<FigureRitualProfile> = GeomancyRitualCatalog.allRituals,
+  ceremonialStages: List<CeremonialStage> = GeomancyRitualCatalog.ceremonialProtocol,
+  isOffline: Boolean = false,
   rawJsonSchema: String,
   activeChart: com.example.domain.GeomancyChart? = null,
   requestedSubTab: Int = 0,
   onSubTabConsumed: () -> Unit = {},
+  requestedFigureBinary: String? = null,
+  onFigureBinaryConsumed: () -> Unit = {},
+  onNotifyMessage: (String) -> Unit = {},
 ) {
-  var activeSubTab by rememberSaveable { mutableIntStateOf(requestedSubTab.coerceIn(0, 4)) }
+  var activeSubTab by rememberSaveable { mutableIntStateOf(requestedSubTab.coerceIn(0, 7)) }
+  var focusedRitualBinary by rememberSaveable { mutableStateOf<String?>(null) }
   LaunchedEffect(requestedSubTab) {
     if (requestedSubTab != 0) {
-      activeSubTab = requestedSubTab.coerceIn(0, 4)
+      activeSubTab = requestedSubTab.coerceIn(0, 7)
       onSubTabConsumed()
     }
   }
+  val (ttsController, ttsState) = rememberGeomancyTtsController()
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedElement by rememberSaveable { mutableStateOf<GeomancyElement?>(null) }
   var selectedNature by rememberSaveable { mutableStateOf<GeomanticNature?>(null) }
@@ -109,6 +136,17 @@ fun LibraryScreen(
   var selectedHouseElement by rememberSaveable { mutableStateOf<GeomancyElement?>(null) }
   var selectedTaskin by rememberSaveable { mutableStateOf(TaskinType.WEST_AFRICAN_BAMANANKAN) }
   var selectedFigure by remember { mutableStateOf<GeomancyFigure?>(null) }
+
+  LaunchedEffect(requestedFigureBinary, figures) {
+    if (!requestedFigureBinary.isNullOrBlank() && figures.isNotEmpty()) {
+      val match = figures.firstOrNull { it.binaryCode == requestedFigureBinary }
+      if (match != null) {
+        activeSubTab = LibraryTabIndex.FIGURES
+        selectedFigure = match
+        onFigureBinaryConsumed()
+      }
+    }
+  }
 
   val filteredFigures = remember(
     figures,
@@ -146,32 +184,50 @@ fun LibraryScreen(
   Column(modifier = Modifier.fillMaxSize()) {
     ScrollableTabRow(selectedTabIndex = activeSubTab, edgePadding = 8.dp) {
       Tab(
-        selected = activeSubTab == 0,
-        onClick = { activeSubTab = 0 },
+        selected = activeSubTab == LibraryTabIndex.FIGURES,
+        onClick = { activeSubTab = LibraryTabIndex.FIGURES },
         text = { Text("16 Figures") },
         modifier = Modifier.testTag("library_tab_figures"),
       )
       Tab(
-        selected = activeSubTab == 1,
-        onClick = { activeSubTab = 1 },
+        selected = activeSubTab == LibraryTabIndex.CORRESPONDENCES,
+        onClick = { activeSubTab = LibraryTabIndex.CORRESPONDENCES },
+        text = { Text("Correspondances") },
+        modifier = Modifier.testTag("library_tab_correspondences"),
+      )
+      Tab(
+        selected = activeSubTab == LibraryTabIndex.AUDIO,
+        onClick = { activeSubTab = LibraryTabIndex.AUDIO },
+        text = { Text("Audio") },
+        modifier = Modifier.testTag("library_tab_audio"),
+      )
+      Tab(
+        selected = activeSubTab == LibraryTabIndex.GLOSSARY,
+        onClick = { activeSubTab = LibraryTabIndex.GLOSSARY },
         text = { Text("Glossaire") },
         modifier = Modifier.testTag("library_tab_glossary"),
       )
       Tab(
-        selected = activeSubTab == 2,
-        onClick = { activeSubTab = 2 },
+        selected = activeSubTab == LibraryTabIndex.RITUALS,
+        onClick = { activeSubTab = LibraryTabIndex.RITUALS },
+        text = { Text("Rituels") },
+        modifier = Modifier.testTag("library_tab_rituals"),
+      )
+      Tab(
+        selected = activeSubTab == LibraryTabIndex.HOUSES,
+        onClick = { activeSubTab = LibraryTabIndex.HOUSES },
         text = { Text("Maisons") },
         modifier = Modifier.testTag("library_tab_houses"),
       )
       Tab(
-        selected = activeSubTab == 3,
-        onClick = { activeSubTab = 3 },
+        selected = activeSubTab == LibraryTabIndex.TASKINS,
+        onClick = { activeSubTab = LibraryTabIndex.TASKINS },
         text = { Text("Tasakîn") },
         modifier = Modifier.testTag("library_tab_taskins"),
       )
       Tab(
-        selected = activeSubTab == 4,
-        onClick = { activeSubTab = 4 },
+        selected = activeSubTab == LibraryTabIndex.SOURCES,
+        onClick = { activeSubTab = LibraryTabIndex.SOURCES },
         text = { Text("Sources") },
         modifier = Modifier.testTag("library_tab_sources"),
       )
@@ -368,9 +424,35 @@ fun LibraryScreen(
         }
       }
 
-      1 -> GlossaryScreen(figuresByBinary = byBinary)
+      LibraryTabIndex.CORRESPONDENCES -> CorrespondencesQuickRefScreen(
+        figures = figures,
+        activeTaskin = selectedTaskin,
+        onSelectFigureDetail = { selectedFigure = it },
+      )
 
-      2 -> LazyColumn(
+      LibraryTabIndex.AUDIO -> PronunciationAudioScreen(
+        figures = figures,
+        ttsController = ttsController,
+        ttsState = ttsState,
+      )
+
+      LibraryTabIndex.GLOSSARY -> GlossaryScreen(figuresByBinary = byBinary)
+
+      LibraryTabIndex.RITUALS -> RitualGuideScreen(
+        figures = figures,
+        rituals = rituals,
+        ceremonialStages = ceremonialStages,
+        isOffline = isOffline,
+        activeChart = activeChart,
+        ttsController = ttsController,
+        ttsState = ttsState,
+        focusedFigureBinary = focusedRitualBinary,
+        onFocusedFigureConsumed = { focusedRitualBinary = null },
+        onOpenFigureDetail = { fig -> selectedFigure = fig },
+        onNotifyMessage = onNotifyMessage,
+      )
+
+      LibraryTabIndex.HOUSES -> LazyColumn(
         modifier = Modifier
           .fillMaxSize()
           .padding(horizontal = 16.dp),
@@ -437,7 +519,7 @@ fun LibraryScreen(
         }
       }
 
-      3 -> LazyColumn(
+      LibraryTabIndex.TASKINS -> LazyColumn(
         modifier = Modifier
           .fillMaxSize()
           .padding(horizontal = 16.dp),
@@ -674,9 +756,19 @@ fun LibraryScreen(
 
   val detailFigure = selectedFigure
   if (detailFigure != null) {
+    val detailRitual = rituals.firstOrNull { it.binaryCode == detailFigure.binaryCode }
+      ?: GeomancyRitualCatalog.forBinary(detailFigure.binaryCode)
     FigureDetailDialog(
       figure = detailFigure,
       houses = houses,
+      ritual = detailRitual,
+      ttsController = ttsController,
+      ttsState = ttsState,
+      onOpenRitual = {
+        focusedRitualBinary = detailFigure.binaryCode
+        selectedFigure = null
+        activeSubTab = LibraryTabIndex.RITUALS
+      },
       onDismiss = { selectedFigure = null },
     )
   }
@@ -903,6 +995,10 @@ private fun LibraryFigureCard(
 private fun FigureDetailDialog(
   figure: GeomancyFigure,
   houses: List<GeomancyHouse>,
+  ritual: FigureRitualProfile?,
+  ttsController: GeomancyTtsController,
+  ttsState: TtsPlaybackState,
+  onOpenRitual: () -> Unit,
   onDismiss: () -> Unit,
 ) {
   var selectedHouse by remember { mutableIntStateOf(1) }
@@ -928,6 +1024,12 @@ private fun FigureDetailDialog(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
+        FigureAudioMiniBar(
+          binaryCode = figure.binaryCode,
+          ttsController = ttsController,
+          ttsState = ttsState,
+        )
+
         Row(
           horizontalArrangement = Arrangement.spacedBy(14.dp),
           verticalAlignment = Alignment.CenterVertically,
@@ -1028,11 +1130,37 @@ private fun FigureDetailDialog(
           color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
           shape = RoundedCornerShape(10.dp),
         ) {
-          Text(
-            text = "Saraka : ${figure.traditionalSacrifice}",
-            style = MaterialTheme.typography.bodySmall,
+          Column(
             modifier = Modifier.padding(10.dp),
-          )
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = "Saraka : ${figure.traditionalSacrifice}",
+              style = MaterialTheme.typography.bodySmall,
+            )
+            ritual?.let { figureRitual ->
+              Text(
+                text = "Invocation (${figureRitual.sacredDayAndHour}) : ${figureRitual.traditionalFormula}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary,
+              )
+            }
+            OutlinedButton(
+              onClick = onOpenRitual,
+              modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("figure_dialog_open_ritual_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.Spa,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.size(6.dp))
+              Text("Voir le rituel & l'invocation")
+            }
+          }
         }
 
         HorizontalDivider()

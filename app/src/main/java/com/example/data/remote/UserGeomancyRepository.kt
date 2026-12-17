@@ -244,12 +244,18 @@ class UserGeomancyRepository(
     castingMethod: CastingMethod,
     customTitle: String = "",
     interpretationNotes: String = "",
-  ): Result<Unit> {
+    existingReadingId: String? = null,
+  ): Result<String> {
     var docPath = "users/$userId/readings"
     return try {
       val uid = requireUserId()
       check(uid == userId)
-      val docRef = db.collection("users").document(uid).collection("readings").document()
+      val collection = db.collection("users").document(uid).collection("readings")
+      val docRef = if (!existingReadingId.isNullOrBlank()) {
+        collection.document(existingReadingId)
+      } else {
+        collection.document()
+      }
       docPath = docRef.path
 
       val safeQuestion = interpretation.question.trim().take(240).ifBlank { "Consultation générale" }
@@ -278,7 +284,65 @@ class UserGeomancyRepository(
         "updatedAt" to FieldValue.serverTimestamp(),
       )
       docRef.set(payload).await()
-      Result.success(Unit)
+      Result.success(docRef.id)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.CREATE, docPath)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun saveReadingFromLocalData(
+    userId: String,
+    title: String,
+    question: String,
+    questionHouse: Int,
+    taskinName: String,
+    castingMethod: String,
+    mothersBinary: List<String>,
+    allHousesBinary: List<String>,
+    judgeName: String,
+    sentenceName: String,
+    harmonyScore: Int,
+    summaryVerdict: String,
+    interpretationNotes: String,
+  ): Result<String> {
+    var docPath = "users/$userId/readings"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId)
+      val docRef = db.collection("users").document(uid).collection("readings").document()
+      docPath = docRef.path
+
+      val safeQuestion = question.trim().take(240).ifBlank { "Consultation générale" }
+      val safeTitle = title.trim().take(100).ifBlank { safeQuestion.take(100) }
+      val safeNotes = interpretationNotes.trim().take(4000)
+      val safeHouse = questionHouse.coerceIn(1, 12).toLong()
+      val safeMethod = CastingMethod.fromName(castingMethod).name
+      require(mothersBinary.size == 4) { "4 figures mères requises." }
+
+      val payload = buildMap<String, Any> {
+        put("userId", uid)
+        put("title", safeTitle)
+        put("question", safeQuestion)
+        put("questionHouse", safeHouse)
+        put("taskinName", taskinName.take(64).ifBlank { "WEST_AFRICAN_BAMANANKAN" })
+        put("castingMethod", safeMethod)
+        put("mothersBinary", mothersBinary)
+        if (allHousesBinary.size == 16) {
+          put("allHousesBinary", allHousesBinary)
+        }
+        put("judgeName", judgeName.take(64).ifBlank { "Juge" })
+        put("sentenceName", sentenceName.take(64).ifBlank { "Sentence" })
+        put("harmonyScore", harmonyScore.coerceIn(0, 100).toLong())
+        put("summaryVerdict", summaryVerdict.take(3000).ifBlank { safeTitle })
+        put("interpretationNotes", safeNotes)
+        put("createdAt", FieldValue.serverTimestamp())
+        put("updatedAt", FieldValue.serverTimestamp())
+      }
+      docRef.set(payload).await()
+      Result.success(docRef.id)
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
@@ -327,6 +391,109 @@ class UserGeomancyRepository(
       check(uid == userId)
       require(readingId.isNotBlank())
       db.collection("users").document(uid).collection("readings").document(readingId).delete().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.DELETE, docPath)
+      Result.failure(e)
+    }
+  }
+
+  fun observePersonalNotes(userId: String): Flow<List<PersonalNoteDoc>> = flow {
+    if (userId.isBlank()) {
+      emit(emptyList())
+      return@flow
+    }
+    val path = "users/$userId/notes"
+    emitAll(
+      db.collection("users").document(userId).collection("notes")
+        .orderBy("updatedAt", Query.Direction.DESCENDING)
+        .snapshots()
+        .map { snapshot ->
+          snapshot.toObjects(
+            PersonalNoteDoc::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+          )
+        }
+        .catch { error ->
+          val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+          }
+          throw error
+        }
+    )
+  }
+
+  suspend fun upsertPersonalNote(
+    userId: String,
+    noteId: String,
+    title: String,
+    content: String,
+    category: String,
+    linkedFigureBinary: String,
+    linkedReadingTitle: String,
+    pinned: Boolean,
+  ): Result<String> {
+    val safeId = noteId.trim().ifBlank { db.collection("users").document(userId).collection("notes").document().id }
+    val docPath = "users/$userId/notes/$safeId"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId)
+      val safeTitle = title.trim().take(120).ifBlank { "Réflexion géomantique" }
+      val safeContent = content.trim().take(5000).ifBlank { safeTitle }
+      val safeCategory = if (category in setOf("SPIRITUEL", "CONSULTATION", "REVE", "SARAKA", "ETUDE")) category else "SPIRITUEL"
+      val safeBinary = linkedFigureBinary.trim().let { if (it.length == 4) it else "" }
+      val safeReadingTitle = linkedReadingTitle.trim().take(100)
+
+      val docRef = db.collection("users").document(uid).collection("notes").document(safeId)
+      val existingSnap = docRef.get().await()
+      if (!existingSnap.exists()) {
+        val createPayload = mapOf(
+          "userId" to uid,
+          "title" to safeTitle,
+          "content" to safeContent,
+          "category" to safeCategory,
+          "linkedFigureBinary" to safeBinary,
+          "linkedReadingTitle" to safeReadingTitle,
+          "pinned" to pinned,
+          "createdAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        docRef.set(createPayload).await()
+      } else {
+        val updatePayload = mapOf(
+          "title" to safeTitle,
+          "content" to safeContent,
+          "category" to safeCategory,
+          "linkedFigureBinary" to safeBinary,
+          "linkedReadingTitle" to safeReadingTitle,
+          "pinned" to pinned,
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        docRef.update(updatePayload).await()
+      }
+      Result.success(docRef.id)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, docPath)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun deletePersonalNote(userId: String, noteId: String): Result<Unit> {
+    val docPath = "users/$userId/notes/$noteId"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId)
+      require(noteId.isNotBlank())
+      db.collection("users").document(uid).collection("notes").document(noteId).delete().await()
       Result.success(Unit)
     } catch (e: CancellationException) {
       throw e

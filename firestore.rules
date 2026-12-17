@@ -54,6 +54,18 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidPersonalNote(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 5000 &&
+             data.category in ['SPIRITUEL', 'CONSULTATION', 'REVE', 'SARAKA', 'ETUDE'] &&
+             (!('linkedFigureBinary' in data) || (data.linkedFigureBinary is string && (data.linkedFigureBinary.size() == 0 || data.linkedFigureBinary.size() == 4))) &&
+             (!('linkedReadingTitle' in data) || (data.linkedReadingTitle is string && data.linkedReadingTitle.size() <= 100)) &&
+             data.pinned is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get, list: if isSignedIn() && request.auth.uid == userId;
 
@@ -98,6 +110,31 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'question', 'questionHouse', 'interpretationNotes', 'updatedAt']);
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(readingId) && request.auth.uid == userId;
+      }
+
+      match /notes/{noteId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(noteId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(noteId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'category', 'linkedFigureBinary', 'linkedReadingTitle', 'pinned', 'createdAt', 'updatedAt']) &&
+                         isValidPersonalNote(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(noteId) &&
+                         isValidPersonalNote(incoming()) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'linkedFigureBinary', 'linkedReadingTitle', 'pinned', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(noteId) && request.auth.uid == userId;
       }
     }
   }

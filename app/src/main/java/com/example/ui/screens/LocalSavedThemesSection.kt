@@ -15,11 +15,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,10 +52,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.SavedThemeEntity
+import com.example.data.local.ThemeSyncStatus
 import com.example.domain.GeomancyFigure
 import com.example.domain.GeomanticFigure
+import com.example.domain.StructuredReadingNotes
 import com.example.domain.TaskinType
 import com.example.ui.components.GeomancyFigureGlyph
+import com.example.ui.components.SpiritualNotesEditorFields
 import com.example.ui.components.TakhtBoard8422
 import com.example.ui.theme.DefavorableColor
 import com.example.ui.theme.FavorableColor
@@ -66,6 +73,7 @@ fun LocalSavedThemeCard(
   figuresByBinary: Map<String, GeomancyFigure>,
   onConsult: () -> Unit,
   onRename: () -> Unit,
+  onSyncToCloud: () -> Unit = {},
   onExportPdf: () -> Unit,
   onSharePdf: () -> Unit,
   onDelete: () -> Unit,
@@ -111,17 +119,50 @@ fun LocalSavedThemeCard(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        Surface(
-          color = scoreColor.copy(alpha = 0.14f),
-          shape = RoundedCornerShape(10.dp),
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = "${entity.harmonyScore}%",
-            style = MaterialTheme.typography.labelLarge,
-            color = scoreColor,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-          )
+          val syncStatus = entity.resolvedSyncStatus()
+          val (syncIcon, syncColor, syncLabel) = when (syncStatus) {
+            ThemeSyncStatus.SYNCED -> Triple(Icons.Filled.CloudDone, FavorableColor, "Synchronisé")
+            ThemeSyncStatus.PENDING_SYNC -> Triple(Icons.Filled.CloudQueue, MixteColor, "En attente")
+            ThemeSyncStatus.LOCAL_ONLY -> Triple(Icons.Filled.Storage, MaterialTheme.colorScheme.secondary, "Local")
+          }
+          Surface(
+            color = syncColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(10.dp),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = syncIcon,
+                contentDescription = syncLabel,
+                tint = syncColor,
+                modifier = Modifier.size(12.dp),
+              )
+              Text(
+                text = syncLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = syncColor,
+              )
+            }
+          }
+          Surface(
+            color = scoreColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(10.dp),
+          ) {
+            Text(
+              text = "${entity.harmonyScore}%",
+              style = MaterialTheme.typography.labelLarge,
+              color = scoreColor,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+          }
         }
       }
 
@@ -175,13 +216,16 @@ fun LocalSavedThemeCard(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (entity.interpretationNotes.isNotBlank()) {
+        val parsedNotes = remember(entity.interpretationNotes) {
+          StructuredReadingNotes.parse(entity.interpretationNotes)
+        }
         Surface(
           color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
           shape = RoundedCornerShape(10.dp),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Text(
-            text = "Notes : ${entity.interpretationNotes}",
+            text = "Carnet : ${parsedNotes.previewLine().ifBlank { entity.interpretationNotes }}",
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -206,6 +250,20 @@ fun LocalSavedThemeCard(
           Text("Consulter")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+          if (entity.resolvedSyncStatus() != ThemeSyncStatus.SYNCED) {
+            IconButton(
+              onClick = onSyncToCloud,
+              modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("sync_local_theme_${entity.id}"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.CloudUpload,
+                contentDescription = "Synchroniser ce thème avec Firestore",
+                tint = MaterialTheme.colorScheme.primary,
+              )
+            }
+          }
           IconButton(
             onClick = onRename,
             modifier = Modifier
@@ -354,11 +412,12 @@ fun ConsultLocalThemeDialog(
   val dateStr = remember(entity.createdAtMillis) {
     SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRENCH).format(Date(entity.createdAtMillis))
   }
-  var notesText by rememberSaveable(entity.id, entity.interpretationNotes) {
-    mutableStateOf(entity.interpretationNotes)
+  var structuredNotes by remember(entity.id, entity.interpretationNotes) {
+    mutableStateOf(StructuredReadingNotes.parse(entity.interpretationNotes))
   }
+  val formattedNotes = remember(structuredNotes) { structuredNotes.toFormattedString() }
   var inspectedHouse by remember { mutableStateOf<Int?>(null) }
-  val notesChanged = notesText.trim() != entity.interpretationNotes.trim()
+  val notesChanged = formattedNotes.trim() != entity.interpretationNotes.trim()
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -366,7 +425,7 @@ fun ConsultLocalThemeDialog(
       Column {
         Text(text = entity.title, style = MaterialTheme.typography.headlineSmall)
         Text(
-          text = "Enregistré le $dateStr • Maison M${entity.questionHouse} • ${entity.harmonyScore}%",
+          text = "Enregistré le $dateStr • Maison M${entity.questionHouse} • ${entity.harmonyScore}% • ${entity.resolvedSyncStatus().label}",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.secondary,
         )
@@ -429,26 +488,21 @@ fun ConsultLocalThemeDialog(
 
         HorizontalDivider()
 
-        OutlinedTextField(
-          value = notesText,
-          onValueChange = { if (it.length <= 4000) notesText = it },
-          label = { Text("Notes d'interprétation personnelles") },
-          placeholder = { Text("Notez vos interprétations, suites ou offrandes (Saraka)…") },
-          minLines = 3,
-          maxLines = 7,
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("consult_local_notes_input"),
+        SpiritualNotesEditorFields(
+          notes = structuredNotes,
+          onNotesChange = { structuredNotes = it },
+          showGeneralNotes = true,
+          tagPrefix = "consult_local",
         )
         OutlinedButton(
-          onClick = { onSaveNotes(notesText) },
+          onClick = { onSaveNotes(formattedNotes) },
           enabled = notesChanged,
           modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .testTag("save_local_notes_button"),
         ) {
-          Text("Enregistrer les notes locales")
+          Text("Enregistrer carnet & réflexions locales")
         }
       }
     },

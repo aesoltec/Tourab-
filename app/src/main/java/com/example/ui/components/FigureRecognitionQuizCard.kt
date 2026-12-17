@@ -219,7 +219,10 @@ fun FigureRecognitionQuizCard(
 
           Text(text = current.prompt, style = MaterialTheme.typography.titleMedium)
 
-          if (current.mode == FigureQuizMode.GLYPH_TO_NAME || current.mode == FigureQuizMode.ATTRIBUTES_M15) {
+          if (current.mode == FigureQuizMode.GLYPH_TO_NAME ||
+            current.mode == FigureQuizMode.ATTRIBUTES_M15 ||
+            current.mode == FigureQuizMode.MEANING_AND_SYMBOLS
+          ) {
             Box(
               modifier = Modifier
                 .fillMaxWidth()

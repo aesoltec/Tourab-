@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.remote.SavedReadingDoc
 import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyEngine
+import com.example.domain.StructuredReadingNotes
 import com.example.domain.TaskinType
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -55,8 +56,8 @@ fun CloudReadingConsultDialog(
   var titleText by rememberSaveable(reading.id, reading.title, reading.question) {
     mutableStateOf(reading.title.ifBlank { reading.question }.take(100))
   }
-  var notesText by rememberSaveable(reading.id, reading.interpretationNotes) {
-    mutableStateOf(reading.interpretationNotes.take(4000))
+  var structuredNotes by remember(reading.id, reading.interpretationNotes) {
+    mutableStateOf(StructuredReadingNotes.parse(reading.interpretationNotes))
   }
   var inspectedHouse by remember { mutableStateOf<Int?>(null) }
 
@@ -91,8 +92,9 @@ fun CloudReadingConsultDialog(
       ?: "Bamanankan"
   }
 
+  val formattedNotes = remember(structuredNotes) { structuredNotes.toFormattedString() }
   val hasChanges = titleText.trim() != reading.title.ifBlank { reading.question }.trim() ||
-    notesText.trim() != reading.interpretationNotes.trim()
+    formattedNotes.trim() != reading.interpretationNotes.trim()
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -188,27 +190,22 @@ fun CloudReadingConsultDialog(
             .testTag("consult_cloud_title_input"),
         )
 
-        OutlinedTextField(
-          value = notesText,
-          onValueChange = { if (it.length <= 4000) notesText = it },
-          label = { Text("Notes d'interprétation personnelles") },
-          placeholder = { Text("Ajoutez vos observations, suites constatées ou conseils de Saraka…") },
-          minLines = 3,
-          maxLines = 7,
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("consult_cloud_notes_input"),
+        SpiritualNotesEditorFields(
+          notes = structuredNotes,
+          onNotesChange = { structuredNotes = it },
+          showGeneralNotes = true,
+          tagPrefix = "consult_cloud",
         )
 
         OutlinedButton(
-          onClick = { onSaveNotes(titleText, notesText) },
+          onClick = { onSaveNotes(titleText, formattedNotes) },
           enabled = hasChanges && titleText.isNotBlank(),
           modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .testTag("save_cloud_notes_button"),
         ) {
-          Text("Enregistrer les notes dans Firestore")
+          Text("Enregistrer carnet & réflexions (Firestore)")
         }
       }
     },

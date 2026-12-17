@@ -52,11 +52,14 @@ import com.example.ui.theme.FavorableColor
 @Composable
 fun BeginnerGuidedScreen(
   figures: List<GeomancyFigure>,
+  initialModeIndex: Int = 0,
   onBack: () -> Unit,
 ) {
   BackHandler(onBack = onBack)
 
-  var activeModeIndex by rememberSaveable { mutableIntStateOf(0) }
+  var activeModeIndex by rememberSaveable(initialModeIndex) {
+    mutableIntStateOf(initialModeIndex.coerceIn(0, 1))
+  }
   var currentStepIndex by rememberSaveable { mutableIntStateOf(0) }
   var completedSteps by remember { mutableStateOf<Set<Int>>(emptySet()) }
   var masteredBinaries by remember { mutableStateOf<Set<String>>(emptySet()) }

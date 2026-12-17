@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -11,14 +10,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val GeomancieDarkColorScheme = darkColorScheme(
-  primary = TerracottaGlow,
-  onPrimary = Color(0xFF280B02),
-  primaryContainer = TerracottaDarkContainer,
-  onPrimaryContainer = Color(0xFFFFDAD0),
-  secondary = BurnishedGold,
-  onSecondary = Color(0xFF2B1D00),
-  secondaryContainer = BurnishedGoldContainer,
-  onSecondaryContainer = Color(0xFFFDE5AF),
+  primary = BurnishedGold,
+  onPrimary = Color(0xFF241700),
+  primaryContainer = BurnishedGoldContainer,
+  onPrimaryContainer = Color(0xFFFFE7AE),
+  secondary = TerracottaGlow,
+  onSecondary = Color(0xFF2A1003),
+  secondaryContainer = TerracottaDarkContainer,
+  onSecondaryContainer = Color(0xFFFFDCC9),
   tertiary = NightIndigo,
   onTertiary = Color(0xFF0A1D36),
   tertiaryContainer = NightIndigoContainer,
@@ -30,6 +29,7 @@ private val GeomancieDarkColorScheme = darkColorScheme(
   surfaceVariant = ObsidianSurfaceVariant,
   onSurfaceVariant = WarmSandMutedText,
   outline = OutlineObsidian,
+  outlineVariant = Color(0xFF392D1D),
 )
 
 private val GeomancieLightColorScheme = lightColorScheme(
@@ -52,6 +52,7 @@ private val GeomancieLightColorScheme = lightColorScheme(
   surfaceVariant = SandSurfaceVariant,
   onSurfaceVariant = EarthMutedText,
   outline = OutlineSand,
+  outlineVariant = Color(0xFFE3D5C2),
 )
 
 private val GeomancieShapes = Shapes(
@@ -62,7 +63,7 @@ private val GeomancieShapes = Shapes(
 
 @Composable
 fun GeomancieTheme(
-  darkTheme: Boolean = isSystemInDarkTheme(),
+  darkTheme: Boolean = true,
   content: @Composable () -> Unit,
 ) {
   val colorScheme = if (darkTheme) GeomancieDarkColorScheme else GeomancieLightColorScheme

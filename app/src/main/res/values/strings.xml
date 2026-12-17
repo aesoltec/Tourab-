@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Géomancie</string>
+    <string name="widget_daily_figure_name">Figure du Jour — Géomancie</string>
+    <string name="widget_daily_figure_description">Affiche la figure géomantique du jour, son tracé sacré et sa signification rapide sur l’écran d’accueil.</string>
+    <string name="widget_refresh_cd">Changer de figure du jour</string>
+    <string name="widget_glyph_cd">Tracé sacré de la figure géomantique du jour</string>
 </resources>

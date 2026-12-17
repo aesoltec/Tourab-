@@ -194,3 +194,69 @@ test("Owner can create, list, update title/notes/question, and delete SavedReadi
     aliceDb.collection("users").doc(ALICE_UID).collection("readings").doc("read_1").delete()
   );
 });
+
+test("Owner can create, list, update, and delete PersonalNote; rejects cross-user, ghost keys, and invalid payloads", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 5000);
+
+  const validNote = {
+    userId: ALICE_UID,
+    title: "Méditation de l'aube",
+    content: "Youssouf en M15 confirme la paix du foyer.",
+    category: "SPIRITUEL",
+    linkedFigureBinary: "1121",
+    linkedReadingTitle: "Consultation Matin",
+    pinned: true,
+    createdAt: created,
+    updatedAt: created,
+  };
+
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("notes").get());
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").set(validNote)
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").set(validNote)
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notes").get()
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").update({
+      title: "Méditation confirmée",
+      content: "Saraka accompli avec du lait frais.",
+      category: "SARAKA",
+      pinned: false,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject invalid category
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").update({
+      category: "UNKNOWN_CAT",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject @DocumentId id field
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_2").set({
+      id: "note_2",
+      ...validNote,
+    })
+  );
+
+  // Reject cross-user read or write
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("notes").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").delete());
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notes").doc("note_1").delete()
+  );
+});

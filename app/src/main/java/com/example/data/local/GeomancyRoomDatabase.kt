@@ -125,13 +125,20 @@ interface GeomancyDao {
     HouseEntity::class,
     FigureHouseRoleEntity::class,
     SavedThemeEntity::class,
+    RitualGuideEntity::class,
+    CeremonialStageEntity::class,
+    CachedReadingEntity::class,
+    PersonalNoteEntity::class,
   ],
-  version = 4,
+  version = 6,
   exportSchema = false,
 )
 abstract class GeomancyRoomDatabase : RoomDatabase() {
   abstract fun geomancyDao(): GeomancyDao
   abstract fun savedThemeDao(): SavedThemeDao
+  abstract fun ritualGuideDao(): RitualGuideDao
+  abstract fun cachedReadingDao(): CachedReadingDao
+  abstract fun personalNoteDao(): PersonalNoteDao
 
   companion object {
     @Volatile private var INSTANCE: GeomancyRoomDatabase? = null
@@ -174,6 +181,96 @@ abstract class GeomancyRoomDatabase : RoomDatabase() {
       }
     }
 
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS `ceremonial_stages` (
+            `orderIndex` INTEGER NOT NULL,
+            `title` TEXT NOT NULL,
+            `traditionalLabel` TEXT NOT NULL,
+            `summary` TEXT NOT NULL,
+            `keyGesturesJoined` TEXT NOT NULL,
+            PRIMARY KEY(`orderIndex`)
+          )
+          """.trimIndent()
+        )
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS `ritual_guides` (
+            `binaryCode` TEXT NOT NULL,
+            `figureId` INTEGER NOT NULL,
+            `canonicalName` TEXT NOT NULL,
+            `categoryName` TEXT NOT NULL,
+            `ritualTitle` TEXT NOT NULL,
+            `sacredDayAndHour` TEXT NOT NULL,
+            `ritualDirectionAndColor` TEXT NOT NULL,
+            `aromaticsAndElements` TEXT NOT NULL,
+            `sarakaOfferingsJoined` TEXT NOT NULL,
+            `ritualStepsJoined` TEXT NOT NULL,
+            `invocationTitle` TEXT NOT NULL,
+            `traditionalFormula` TEXT NOT NULL,
+            `propitiatoryInvocation` TEXT NOT NULL,
+            `cautionAndWisdom` TEXT NOT NULL,
+            PRIMARY KEY(`binaryCode`)
+          )
+          """.trimIndent()
+        )
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS `cached_cloud_readings` (
+            `id` TEXT NOT NULL,
+            `userId` TEXT NOT NULL,
+            `title` TEXT NOT NULL,
+            `question` TEXT NOT NULL,
+            `questionHouse` INTEGER NOT NULL,
+            `taskinName` TEXT NOT NULL,
+            `castingMethod` TEXT NOT NULL,
+            `mothersBinaryJoined` TEXT NOT NULL,
+            `allHousesBinaryJoined` TEXT NOT NULL,
+            `judgeName` TEXT NOT NULL,
+            `sentenceName` TEXT NOT NULL,
+            `harmonyScore` INTEGER NOT NULL,
+            `summaryVerdict` TEXT NOT NULL,
+            `interpretationNotes` TEXT NOT NULL,
+            `createdAtMillis` INTEGER NOT NULL,
+            `updatedAtMillis` INTEGER NOT NULL,
+            `cachedAtMillis` INTEGER NOT NULL,
+            PRIMARY KEY(`id`)
+          )
+          """.trimIndent()
+        )
+      }
+    }
+
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `saved_themes` ADD COLUMN `cloudReadingId` TEXT")
+        db.execSQL("ALTER TABLE `saved_themes` ADD COLUMN `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL_ONLY'")
+        db.execSQL("ALTER TABLE `saved_themes` ADD COLUMN `updatedAtMillis` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `saved_themes` SET `updatedAtMillis` = `createdAtMillis`")
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS `personal_notes` (
+            `localId` TEXT NOT NULL,
+            `userId` TEXT NOT NULL,
+            `title` TEXT NOT NULL,
+            `content` TEXT NOT NULL,
+            `category` TEXT NOT NULL,
+            `linkedFigureBinary` TEXT NOT NULL,
+            `linkedReadingTitle` TEXT NOT NULL,
+            `pinned` INTEGER NOT NULL,
+            `syncStatus` TEXT NOT NULL,
+            `pendingDelete` INTEGER NOT NULL,
+            `createdAtMillis` INTEGER NOT NULL,
+            `updatedAtMillis` INTEGER NOT NULL,
+            PRIMARY KEY(`localId`)
+          )
+          """.trimIndent()
+        )
+      }
+    }
+
     fun getInstance(context: Context): GeomancyRoomDatabase {
       return INSTANCE ?: synchronized(this) {
         INSTANCE ?: Room.databaseBuilder(
@@ -181,7 +278,7 @@ abstract class GeomancyRoomDatabase : RoomDatabase() {
           GeomancyRoomDatabase::class.java,
           "geomancy_sahel_db",
         )
-          .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
           .build()
           .also { INSTANCE = it }
       }
