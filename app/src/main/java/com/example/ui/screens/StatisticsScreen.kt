@@ -42,6 +42,7 @@ import com.example.domain.StatsHouseScope
 import com.example.domain.StatsSourceFilter
 import com.example.ui.components.ElementAndSpiritBreakdownCard
 import com.example.ui.components.FigureFrequencyRowCard
+import com.example.ui.components.FigureFrequencyTrendChartCard
 import com.example.ui.components.HarmonyTrendCard
 import com.example.ui.components.StatsKpiOverviewCard
 
@@ -167,6 +168,15 @@ fun StatisticsScreen(
     } else {
       item {
         StatsKpiOverviewCard(summary = summary, scope = houseScope)
+      }
+
+      item {
+        FigureFrequencyTrendChartCard(
+          snapshots = allSnapshots,
+          summary = summary,
+          sourceFilter = sourceFilter,
+          houseScope = houseScope,
+        )
       }
 
       if (summary.chronologicalScores.size >= 2) {

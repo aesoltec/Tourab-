@@ -45,12 +45,16 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.GeomancyFigure
 import com.example.domain.GeomancyGlossary
 import com.example.domain.GlossaryCategory
+import com.example.ui.audio.GeomancyTtsController
+import com.example.ui.audio.TtsPlaybackState
 import com.example.ui.components.GlossaryFlashcardView
 import com.example.ui.components.GlossaryTermCard
 
 @Composable
 fun GlossaryScreen(
   figuresByBinary: Map<String, GeomancyFigure>,
+  ttsController: GeomancyTtsController? = null,
+  ttsState: TtsPlaybackState? = null,
 ) {
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedCategory by rememberSaveable { mutableStateOf<GlossaryCategory?>(null) }
@@ -227,6 +231,8 @@ fun GlossaryScreen(
           revealed = flashcardRevealed,
           isMastered = activeFlashcard.id in masteredIds,
           relatedFigure = activeFlashcard.relatedFigureBinary?.let { figuresByBinary[it] },
+          ttsController = ttsController,
+          ttsState = ttsState,
           onReveal = { flashcardRevealed = !flashcardRevealed },
           onToggleMastered = {
             masteredIds = if (activeFlashcard.id in masteredIds) {
@@ -277,6 +283,8 @@ fun GlossaryScreen(
           expanded = expanded,
           isMastered = term.id in masteredIds,
           relatedFigure = term.relatedFigureBinary?.let { figuresByBinary[it] },
+          ttsController = ttsController,
+          ttsState = ttsState,
           onToggleExpand = {
             expandedTermId = if (expanded) null else term.id
           },

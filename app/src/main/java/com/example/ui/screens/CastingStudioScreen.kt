@@ -66,6 +66,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -101,6 +102,7 @@ import com.example.ui.components.ElementPill
 import com.example.ui.components.GeomancyFigureGlyph
 import com.example.ui.components.NaturePill
 import com.example.ui.components.PersonalSpiritualNotesCard
+import com.example.ui.components.SandDrawingExerciseCard
 import com.example.ui.components.SaveDestination
 import com.example.ui.components.SaveThemeWithNotesDialog
 import com.example.ui.components.ShaklaSynthesisCard
@@ -299,6 +301,7 @@ fun CastingStudioScreen(
                 onCastAllQuick = { onCastQuick(question, selectedHouse) },
               )
               1 -> SandTapPane(
+                figures = figures,
                 enabled = figures.size == 16,
                 onCast = { tapMatrix -> onCastSandTap(tapMatrix, question, selectedHouse) },
               )
@@ -456,10 +459,12 @@ fun CastingStudioScreen(
 
 @Composable
 private fun SandTapPane(
+  figures: List<GeomancyFigure>,
   enabled: Boolean,
   onCast: (List<List<Int>>) -> Unit,
 ) {
   val haptic = LocalHapticFeedback.current
+  var exerciseMode by rememberSaveable { mutableStateOf(false) }
   val counts = remember {
     mutableStateListOf(
       1, 2, 1, 2,
@@ -472,6 +477,39 @@ private fun SandTapPane(
   var activeMother by remember { mutableIntStateOf(0) }
 
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      FilterChip(
+        selected = !exerciseMode,
+        onClick = { exerciseMode = false },
+        label = { Text("Sable Libre", maxLines = 1) },
+        modifier = Modifier
+          .weight(1f)
+          .minimumInteractiveComponentSize()
+          .testTag("sand_mode_free_chip"),
+      )
+      FilterChip(
+        selected = exerciseMode,
+        onClick = { exerciseMode = true },
+        label = { Text("Exercice Pas à Pas", maxLines = 1) },
+        modifier = Modifier
+          .weight(1.25f)
+          .minimumInteractiveComponentSize()
+          .testTag("sand_mode_exercise_chip"),
+      )
+    }
+
+    if (exerciseMode) {
+      SandDrawingExerciseCard(
+        figures = figures,
+        onCompleteWithMothers = { _, matrix -> onCast(matrix) },
+        actionLabel = "Ériger le Thème",
+      )
+      return@Column
+    }
+
     Text(
       text = "Frappez chaque ligne élémentaire sur le sable pour la Mère sélectionnée : un nombre impair laisse 1 point, un nombre pair laisse 2 points.",
       style = MaterialTheme.typography.bodyMedium,

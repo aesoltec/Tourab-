@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.GeomancyFigure
 import com.example.domain.GlossaryTerm
+import com.example.ui.audio.GeomancyTtsController
+import com.example.ui.audio.TtsPlaybackState
 import com.example.ui.theme.FavorableColor
 
 @Composable
@@ -42,6 +45,8 @@ fun GlossaryTermCard(
   expanded: Boolean,
   isMastered: Boolean,
   relatedFigure: GeomancyFigure?,
+  ttsController: GeomancyTtsController? = null,
+  ttsState: TtsPlaybackState? = null,
   onToggleExpand: () -> Unit,
   onToggleMastered: () -> Unit,
 ) {
@@ -181,6 +186,26 @@ fun GlossaryTermCard(
               color = MaterialTheme.colorScheme.secondary,
               modifier = Modifier.weight(1f),
             )
+            if (ttsController != null) {
+              val isSpeakingThis = ttsState?.isSpeaking == true && ttsState?.activeBinaryCode == term.id
+              OutlinedButton(
+                onClick = {
+                  ttsController.speakInvocationText(term.id, "${term.term}. ${term.traditionalRoot}. ${term.shortDefinition}")
+                },
+                modifier = Modifier
+                  .minimumInteractiveComponentSize()
+                  .testTag("glossary_audio_${term.id}"),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.VolumeUp,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.size(4.dp))
+                Text(if (isSpeakingThis) "Lecture…" else "Écouter")
+              }
+              Spacer(modifier = Modifier.size(8.dp))
+            }
             OutlinedButton(
               onClick = onToggleMastered,
               modifier = Modifier
@@ -204,6 +229,8 @@ fun GlossaryFlashcardView(
   revealed: Boolean,
   isMastered: Boolean,
   relatedFigure: GeomancyFigure?,
+  ttsController: GeomancyTtsController? = null,
+  ttsState: TtsPlaybackState? = null,
   onReveal: () -> Unit,
   onToggleMastered: () -> Unit,
   onNext: () -> Unit,
@@ -318,6 +345,22 @@ fun GlossaryFlashcardView(
           Icon(Icons.Filled.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(modifier = Modifier.size(6.dp))
           Text(if (revealed) "Masquer" else "Révéler")
+        }
+        if (ttsController != null) {
+          val isSpeakingThis = ttsState?.isSpeaking == true && ttsState?.activeBinaryCode == term.id
+          OutlinedButton(
+            onClick = {
+              ttsController.speakInvocationText(term.id, "${term.term}. ${term.traditionalRoot}. ${term.shortDefinition}")
+            },
+            modifier = Modifier
+              .weight(1f)
+              .minimumInteractiveComponentSize()
+              .testTag("glossary_flashcard_audio_btn"),
+          ) {
+            Icon(Icons.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.size(4.dp))
+            Text(if (isSpeakingThis) "Lecture…" else "Écouter")
+          }
         }
         Button(
           onClick = onToggleMastered,

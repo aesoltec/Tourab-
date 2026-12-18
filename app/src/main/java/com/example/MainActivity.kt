@@ -408,6 +408,14 @@ private fun AuthenticatedGeomancyShell(
               requestedLibrarySubTab = LibraryTabIndex.FIGURES
               selectedTabIndex = GeomancyTab.FIGURES.ordinal
             },
+            onCastMothersInStudio = { mothers ->
+              viewModel.castFromMothers(
+                mothers = mothers,
+                question = "Tirage tracé sur le sable (4 Mères)",
+                questionHouse = 1,
+              )
+              selectedTabIndex = GeomancyTab.STUDIO.ordinal
+            },
             onShowMessage = { msg ->
               scope.launch { snackbarHostState.showSnackbar(msg) }
             },

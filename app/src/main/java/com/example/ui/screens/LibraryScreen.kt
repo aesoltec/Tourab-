@@ -436,7 +436,11 @@ fun LibraryScreen(
         ttsState = ttsState,
       )
 
-      LibraryTabIndex.GLOSSARY -> GlossaryScreen(figuresByBinary = byBinary)
+      LibraryTabIndex.GLOSSARY -> GlossaryScreen(
+        figuresByBinary = byBinary,
+        ttsController = ttsController,
+        ttsState = ttsState,
+      )
 
       LibraryTabIndex.RITUALS -> RitualGuideScreen(
         figures = figures,

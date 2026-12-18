@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -93,6 +94,7 @@ fun AcademyScreen(
   onOpenAudioPronunciation: () -> Unit = {},
   onOpenRituals: () -> Unit = {},
   onInspectDailyFigure: (String) -> Unit = {},
+  onCastMothersInStudio: (List<GeomancyFigure>) -> Unit = {},
   onShowMessage: (String) -> Unit = {},
 ) {
   val progress = (progressState as? UiState.Success)?.data ?: UserProgressDoc()
@@ -102,21 +104,32 @@ fun AcademyScreen(
   }
   var activeQuizRank by remember { mutableStateOf<AcademicRank?>(null) }
   var showBeginnerGuided by rememberSaveable { mutableStateOf(false) }
+  var showManbawoCourse by rememberSaveable { mutableStateOf(false) }
   var beginnerInitialTab by rememberSaveable { mutableIntStateOf(0) }
   var showCopulationLab by remember { mutableStateOf(false) }
   var showSymbolicLessons by remember { mutableStateOf(true) }
   var showShaklaCourse by remember { mutableStateOf(true) }
 
+  val byBinary = remember(figures) { figures.associateBy { it.binaryCode } }
+
   if (showBeginnerGuided) {
     BeginnerGuidedScreen(
       figures = figures,
       initialModeIndex = beginnerInitialTab,
+      onCastMothersInStudio = onCastMothersInStudio,
       onBack = { showBeginnerGuided = false },
     )
     return
   }
 
-  val byBinary = remember(figures) { figures.associateBy { it.binaryCode } }
+  if (showManbawoCourse) {
+    ManbawoCourseScreen(
+      figuresByBinary = byBinary,
+      onBack = { showManbawoCourse = false },
+    )
+    return
+  }
+
   val rankModules = remember(selectedRank) { AcademyCurriculum.modulesForRank(selectedRank) }
   val rankPassed = selectedRank.index.toLong() in progress.passedQuizRanks
 
@@ -141,10 +154,15 @@ fun AcademyScreen(
           beginnerInitialTab = 1
           showBeginnerGuided = true
         },
+        onOpenSandExercise = {
+          beginnerInitialTab = 2
+          showBeginnerGuided = true
+        },
         onOpenStudio = onOpenStudio,
         onOpenGlossary = onOpenGlossary,
         onOpenAudioPronunciation = onOpenAudioPronunciation,
         onOpenRituals = onOpenRituals,
+        onOpenManbawoCourse = { showManbawoCourse = true },
         onToggleCopulationLab = { showCopulationLab = !showCopulationLab },
         onToggleSymbolicLessons = { showSymbolicLessons = !showSymbolicLessons },
         onToggleShaklaCourse = { showShaklaCourse = !showShaklaCourse },
@@ -301,10 +319,12 @@ private fun AcademyHeroHeader(
   showShaklaCourse: Boolean,
   onOpenBeginnerGuided: () -> Unit,
   onOpenFigureQuiz: () -> Unit,
+  onOpenSandExercise: () -> Unit,
   onOpenStudio: () -> Unit,
   onOpenGlossary: () -> Unit,
   onOpenAudioPronunciation: () -> Unit,
   onOpenRituals: () -> Unit,
+  onOpenManbawoCourse: () -> Unit,
   onToggleCopulationLab: () -> Unit,
   onToggleSymbolicLessons: () -> Unit,
   onToggleShaklaCourse: () -> Unit,
@@ -417,6 +437,21 @@ private fun AcademyHeroHeader(
             Text("Quiz 16 Figures")
           }
         }
+        OutlinedButton(
+          onClick = onOpenSandExercise,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("academy_open_sand_exercise_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Gesture,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text("Exercice Pas à Pas : Traçage des 4 Mères sur le Sable")
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -488,6 +523,21 @@ private fun AcademyHeroHeader(
           )
           Spacer(modifier = Modifier.size(6.dp))
           Text("Rituels Traditionnels & Invocations Propitiatoires")
+        }
+        OutlinedButton(
+          onClick = onOpenManbawoCourse,
+          modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("academy_open_manbawo_course_button"),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.size(6.dp))
+          Text("Cours Intégral : Manbawo (66 Pages - Manbaʿ)")
         }
         OutlinedButton(
           onClick = onToggleShaklaCourse,

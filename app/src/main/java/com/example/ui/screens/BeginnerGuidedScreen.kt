@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.FilterChip
@@ -47,18 +48,20 @@ import com.example.domain.BeginnerGuidedCurriculum
 import com.example.domain.BeginnerGuidedStep
 import com.example.domain.GeomancyFigure
 import com.example.ui.components.FigureRecognitionQuizCard
+import com.example.ui.components.SandDrawingExerciseCard
 import com.example.ui.theme.FavorableColor
 
 @Composable
 fun BeginnerGuidedScreen(
   figures: List<GeomancyFigure>,
   initialModeIndex: Int = 0,
+  onCastMothersInStudio: ((List<GeomancyFigure>) -> Unit)? = null,
   onBack: () -> Unit,
 ) {
   BackHandler(onBack = onBack)
 
   var activeModeIndex by rememberSaveable(initialModeIndex) {
-    mutableIntStateOf(initialModeIndex.coerceIn(0, 1))
+    mutableIntStateOf(initialModeIndex.coerceIn(0, 2))
   }
   var currentStepIndex by rememberSaveable { mutableIntStateOf(0) }
   var completedSteps by remember { mutableStateOf<Set<Int>>(emptySet()) }
@@ -111,72 +114,102 @@ fun BeginnerGuidedScreen(
           }
         }
 
-        Row(
+        LazyRow(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          FilterChip(
-            selected = activeModeIndex == 0,
-            onClick = { activeModeIndex = 0 },
-            leadingIcon = { Icon(Icons.Filled.School, contentDescription = null, modifier = Modifier.size(16.dp)) },
-            label = { Text("Parcours Guidé (5 étapes)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier
-              .weight(1f)
-              .minimumInteractiveComponentSize()
-              .testTag("beginner_tab_steps"),
-          )
-          FilterChip(
-            selected = activeModeIndex == 1,
-            onClick = { activeModeIndex = 1 },
-            leadingIcon = { Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(16.dp)) },
-            label = { Text("Quiz 16 Figures", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier
-              .weight(1f)
-              .minimumInteractiveComponentSize()
-              .testTag("beginner_tab_quiz"),
-          )
+          item {
+            FilterChip(
+              selected = activeModeIndex == 0,
+              onClick = { activeModeIndex = 0 },
+              leadingIcon = { Icon(Icons.Filled.School, contentDescription = null, modifier = Modifier.size(16.dp)) },
+              label = { Text("Parcours Guidé (5 étapes)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+              modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("beginner_tab_steps"),
+            )
+          }
+          item {
+            FilterChip(
+              selected = activeModeIndex == 1,
+              onClick = { activeModeIndex = 1 },
+              leadingIcon = { Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(16.dp)) },
+              label = { Text("Quiz 16 Figures", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+              modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("beginner_tab_quiz"),
+            )
+          }
+          item {
+            FilterChip(
+              selected = activeModeIndex == 2,
+              onClick = { activeModeIndex = 2 },
+              leadingIcon = { Icon(Icons.Filled.Gesture, contentDescription = null, modifier = Modifier.size(16.dp)) },
+              label = { Text("Exercice Sable (4 Mères)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+              modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("beginner_tab_sand_exercise"),
+            )
+          }
         }
       }
     }
 
-    if (activeModeIndex == 0) {
-      item {
-        StepProgressHeader(
-          steps = steps,
-          currentStepIndex = safeStepIndex,
-          completedSteps = completedSteps,
-          onSelectStep = { currentStepIndex = it },
-        )
+    when (activeModeIndex) {
+      0 -> {
+        item {
+          StepProgressHeader(
+            steps = steps,
+            currentStepIndex = safeStepIndex,
+            completedSteps = completedSteps,
+            onSelectStep = { currentStepIndex = it },
+          )
+        }
+        item {
+          GuidedStepDetailCard(
+            step = currentStep,
+            figuresCatalog = figures,
+            isCompleted = currentStep.stepNumber in completedSteps,
+            hasPrev = safeStepIndex > 0,
+            hasNext = safeStepIndex < steps.lastIndex,
+            onMarkCompleted = { binaryBuilt ->
+              completedSteps = completedSteps + currentStep.stepNumber
+              masteredBinaries = masteredBinaries + binaryBuilt
+            },
+            onPrevStep = { if (safeStepIndex > 0) currentStepIndex-- },
+            onNextStep = {
+              completedSteps = completedSteps + currentStep.stepNumber
+              if (safeStepIndex < steps.lastIndex) {
+                currentStepIndex++
+              } else {
+                activeModeIndex = 1
+              }
+            },
+          )
+        }
       }
-      item {
-        GuidedStepDetailCard(
-          step = currentStep,
-          figuresCatalog = figures,
-          isCompleted = currentStep.stepNumber in completedSteps,
-          hasPrev = safeStepIndex > 0,
-          hasNext = safeStepIndex < steps.lastIndex,
-          onMarkCompleted = { binaryBuilt ->
-            completedSteps = completedSteps + currentStep.stepNumber
-            masteredBinaries = masteredBinaries + binaryBuilt
-          },
-          onPrevStep = { if (safeStepIndex > 0) currentStepIndex-- },
-          onNextStep = {
-            completedSteps = completedSteps + currentStep.stepNumber
-            if (safeStepIndex < steps.lastIndex) {
-              currentStepIndex++
-            } else {
-              activeModeIndex = 1
-            }
-          },
-        )
+      1 -> {
+        item {
+          FigureRecognitionQuizCard(
+            figuresCatalog = figures,
+            masteredBinaries = masteredBinaries,
+            onFigureMastered = { binary -> masteredBinaries = masteredBinaries + binary },
+          )
+        }
       }
-    } else {
-      item {
-        FigureRecognitionQuizCard(
-          figuresCatalog = figures,
-          masteredBinaries = masteredBinaries,
-          onFigureMastered = { binary -> masteredBinaries = masteredBinaries + binary },
-        )
+      else -> {
+        item {
+          SandDrawingExerciseCard(
+            figures = figures,
+            onCompleteWithMothers = onCastMothersInStudio?.let { castCallback ->
+              { mothers, _ ->
+                castCallback(mothers)
+                onBack()
+              }
+            },
+            actionLabel = "Ouvrir dans l'Atelier",
+          )
+        }
       }
     }
   }

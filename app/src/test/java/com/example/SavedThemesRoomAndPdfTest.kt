@@ -340,4 +340,102 @@ class SavedThemesRoomAndPdfTest {
     assertEquals(1, judgeStats.totalFigureOccurrences)
     assertEquals(chartA.judge.binaryCode, judgeStats.mostFrequentJudge?.binaryCode)
   }
+
+  @Test
+  fun sandExerciseEngineReducesStrokesByPairsAndResolvesFigure() {
+    val red1 = com.example.domain.SandExerciseEngine.reduceStrokes(1)
+    assertEquals(0, red1.pairCount)
+    assertEquals(1, red1.remainderDots)
+
+    val red2 = com.example.domain.SandExerciseEngine.reduceStrokes(2)
+    assertEquals(0, red2.pairCount)
+    assertEquals(2, red2.remainderDots)
+
+    val red7 = com.example.domain.SandExerciseEngine.reduceStrokes(7)
+    assertEquals(3, red7.pairCount)
+    assertEquals(1, red7.remainderDots)
+    assertTrue(red7.groupedRepresentation.contains("[||]"))
+
+    val red8 = com.example.domain.SandExerciseEngine.reduceStrokes(8)
+    assertEquals(3, red8.pairCount)
+    assertEquals(2, red8.remainderDots)
+
+    val byBinary = buildCatalogFigures().associateBy { it.binaryCode }
+    val (std, catalog) = com.example.domain.SandExerciseEngine.resolveFigure(listOf(7, 6, 5, 8), byBinary)
+    assertEquals("1212", std.binaryCode)
+    assertEquals(std.binaryCode, catalog?.binaryCode)
+    assertEquals(4, com.example.domain.SandExerciseEngine.motherPrompts.size)
+  }
+
+  @Test
+  fun readingStatisticsTimeSeriesAggregatesWeeklyAndMonthlyFrequencies() {
+    val figures = buildCatalogFigures()
+    val byBinary = figures.associateBy { it.binaryCode }
+    val mothersA = listOf("1121", "1222", "2111", "2212").map { byBinary.getValue(it) }
+    val chartA = GeomancyEngine.castChartFromMothers(mothersA, byBinary)
+    val all16A = (1..16).map { chartA.housesFigures.getValue(it).binaryCode }
+    val judgeA = chartA.judge.binaryCode
+
+    fun utcMillis(year: Int, monthZeroBased: Int, day: Int): Long =
+      java.util.Calendar.getInstance(java.util.Locale.FRANCE).apply {
+        set(year, monthZeroBased, day, 12, 0, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+      }.timeInMillis
+
+    val octMillis = utcMillis(2026, java.util.Calendar.OCTOBER, 15)
+    val novMillis = utcMillis(2026, java.util.Calendar.NOVEMBER, 18)
+    val decWeek1 = utcMillis(2026, java.util.Calendar.DECEMBER, 2)
+    val decWeek2 = utcMillis(2026, java.util.Calendar.DECEMBER, 16)
+
+    val snapshots = listOf(
+      com.example.domain.RecordedThemeSnapshot("s1", com.example.domain.RecordSource.LOCAL, "Oct", 70, octMillis, all16A),
+      com.example.domain.RecordedThemeSnapshot("s2", com.example.domain.RecordSource.LOCAL, "Nov", 65, novMillis, all16A),
+      com.example.domain.RecordedThemeSnapshot("s3", com.example.domain.RecordSource.LOCAL, "Dec1", 80, decWeek1, all16A),
+      com.example.domain.RecordedThemeSnapshot("s4", com.example.domain.RecordSource.CLOUD, "Dec2a", 75, decWeek2, all16A),
+      com.example.domain.RecordedThemeSnapshot("s5", com.example.domain.RecordSource.CLOUD, "Dec2b", 85, decWeek2 + 3_600_000L, all16A),
+    )
+
+    val weeklyVolume = com.example.domain.ReadingStatisticsEngine.computeTimeSeries(
+      snapshots = snapshots,
+      granularity = com.example.domain.TimeSeriesGranularity.WEEKLY,
+      sourceFilter = com.example.domain.StatsSourceFilter.ALL,
+      houseScope = com.example.domain.StatsHouseScope.ALL_16,
+      targetFigureBinary = null,
+      referenceNowMillis = decWeek2,
+      maxBuckets = 6,
+    )
+    assertEquals(6, weeklyVolume.size)
+    assertEquals(2, weeklyVolume.last().readingsCount)
+    assertTrue(weeklyVolume.last().dominantFigure != null)
+
+    val weeklyJudgeFreq = com.example.domain.ReadingStatisticsEngine.computeTimeSeries(
+      snapshots = snapshots,
+      granularity = com.example.domain.TimeSeriesGranularity.WEEKLY,
+      sourceFilter = com.example.domain.StatsSourceFilter.ALL,
+      houseScope = com.example.domain.StatsHouseScope.JUDGE_M15,
+      targetFigureBinary = judgeA,
+      referenceNowMillis = decWeek2,
+      maxBuckets = 6,
+    )
+    assertEquals(2, weeklyJudgeFreq.last().figureOccurrences)
+    assertEquals(100f, weeklyJudgeFreq.last().sharePercentage, 0.1f)
+
+    val monthly = com.example.domain.ReadingStatisticsEngine.computeTimeSeries(
+      snapshots = snapshots,
+      granularity = com.example.domain.TimeSeriesGranularity.MONTHLY,
+      sourceFilter = com.example.domain.StatsSourceFilter.ALL,
+      houseScope = com.example.domain.StatsHouseScope.JUDGE_M15,
+      targetFigureBinary = judgeA,
+      referenceNowMillis = decWeek2,
+      maxBuckets = 6,
+    )
+    assertEquals(6, monthly.size)
+    val decBucket = monthly.last()
+    val novBucket = monthly[monthly.size - 2]
+    val octBucket = monthly[monthly.size - 3]
+    assertEquals(3, decBucket.readingsCount)
+    assertEquals(3, decBucket.figureOccurrences)
+    assertEquals(1, novBucket.readingsCount)
+    assertEquals(1, octBucket.readingsCount)
+  }
 }
